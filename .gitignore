@@ -1,0 +1,27 @@
+# Go
+api/tmp/
+*.exe
+*.test
+*.out
+
+# Node / frontend
+web/node_modules/
+web/dist/
+web/*.local
+
+# Local env & secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Test artifacts & scratch
+test/__pycache__/
+*.pyc
+*.log
+/tmp/
+
+# Editor
+.idea/
+.vscode/
+*.swp
+.DS_Store
