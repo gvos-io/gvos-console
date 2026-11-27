@@ -30,6 +30,8 @@
 | NATS 联调（FR-RT-001 完整模式） | 本机起 NATS 2.10.24（`D:\tools\nats-server`，4222）；BFF `CONSOLE_NATS_URL` 订阅 5 主题 | ✅ 真实 NATS client 发布 `gvos.cdr.completed`/`gvos.risk.alert`/`gvos.admin.changed` → SSE 流 3 事件全量到达（含 hello/stats 快照） |
 | Docker 镜像构建验证 | api（37.8MB）+ web（76.2MB）；修复：基础镜像 Go 1.22→1.26（匹配 go.mod）、GOPROXY、nginx.conf 经 build-arg 内联 | ✅ 两容器运行冒烟：api 迁移+bootstrap+连 host PG/core（db ok, core ok）；web SPA 200 + /api 反代登录 200 |
 | 白标/多语言 | vue-i18n zh-CN/en-US 全量文案（25 页面级 key 组）；Arco 组件 locale 联动（config-provider）；语言切换器（登录页 + 双布局）；品牌名可配置（`window.__GVOS_BRAND__` / `localStorage.gvos_brand`，默认 gvos） | ✅ vue-tsc + vite 构建通过 |
+| 业务页 i18n（2026-11-27） | ops/portal 页面标题与表头接入 `menu.*` / `common.*` / domain keys；审批/工单/Diff 等补齐中英镜像 | ✅ `vue-tsc --noEmit` |
+| 压测与安全基线（2026-11-27） | 清单 `docs/security-baseline.md`（SEC-01..10）；脚本 `scripts/security-baseline.ps1`、`scripts/load-baseline.ps1`；单测 `security_test.go`（登录时序/query-token 收窄等） | ✅ 清单+脚本入库；单测 `go test ./internal/server/ -run Security\|LoginTiming\|QueryToken` |
 
 ## 每功能 10 轮回归（2026-11-23，`test/loop_tests.py`）
 
@@ -131,6 +133,7 @@
 
 | 日期 | 内容 | 结果 |
 |---|---|---|
+| 2026-11-27 | 业务页 i18n + 安全/压测基线脚本入库；`go test` LoginTiming/QueryToken 等 | ✅ |
 | 2026-11-22 | `go build` + `go vet` | ✅ |
 | 2026-11-22 | `go test ./...`（auth/httpx/coreclient/rbac/server） | ✅ 全绿 |
 | 2026-11-22 | `npm run build`（vue-tsc + vite，23 页面） | ✅ |
