@@ -167,20 +167,47 @@ func (s *PGStore) CreateTicket(ctx context.Context, t *Ticket) error {
 	return err
 }
 
-func (s *PGStore) ListTickets(ctx context.Context, status string, limit int) ([]Ticket, error) {
+func (s *PGStore) GetTicket(ctx context.Context, id string) (*Ticket, error) {
+	var t Ticket
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, title, body, status, created_by::text, COALESCE(assignee_id::text,''),
+		       account_id, created_at, updated_at
+		FROM console_tickets WHERE id = $1`, id).
+		Scan(&t.ID, &t.Title, &t.Body, &t.Status, &t.CreatedBy, &t.AssigneeID,
+			&t.AccountID, &t.CreatedAt, &t.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (s *PGStore) ListTickets(ctx context.Context, status, accountID string, limit int) ([]Ticket, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
 	q := `SELECT id, title, body, status, created_by::text, COALESCE(assignee_id::text,''),
 	             account_id, created_at, updated_at FROM console_tickets`
 	args := []any{}
+	where := []string{}
 	if status != "" {
-		q += ` WHERE status = $1 ORDER BY updated_at DESC LIMIT $2`
-		args = append(args, status, limit)
-	} else {
-		q += ` ORDER BY updated_at DESC LIMIT $1`
-		args = append(args, limit)
+		args = append(args, status)
+		where = append(where, "status = $"+itoa(len(args)))
 	}
+	if accountID != "" {
+		args = append(args, accountID)
+		where = append(where, "account_id = $"+itoa(len(args)))
+	}
+	if len(where) > 0 {
+		q += " WHERE " + where[0]
+		for i := 1; i < len(where); i++ {
+			q += " AND " + where[i]
+		}
+	}
+	args = append(args, limit)
+	q += " ORDER BY updated_at DESC LIMIT $" + itoa(len(args))
 	rows, err := s.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err

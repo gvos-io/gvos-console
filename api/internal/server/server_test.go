@@ -122,7 +122,10 @@ func (f *fakeStore) ListAccountNotes(context.Context, string, int) ([]store.Acco
 	return nil, nil
 }
 func (f *fakeStore) CreateTicket(context.Context, *store.Ticket) error { return nil }
-func (f *fakeStore) ListTickets(context.Context, string, int) ([]store.Ticket, error) {
+func (f *fakeStore) GetTicket(context.Context, string) (*store.Ticket, error) {
+	return nil, store.ErrNotFound
+}
+func (f *fakeStore) ListTickets(context.Context, string, string, int) ([]store.Ticket, error) {
 	return nil, nil
 }
 func (f *fakeStore) UpdateTicketStatus(context.Context, string, string) error { return nil }

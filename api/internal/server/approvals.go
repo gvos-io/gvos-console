@@ -168,7 +168,8 @@ func (a *App) AccountNoteCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) TicketList(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.st.ListTickets(r.Context(), r.URL.Query().Get("status"), 50)
+	q := r.URL.Query()
+	rows, err := a.st.ListTickets(r.Context(), q.Get("status"), q.Get("account_id"), 50)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "list failed")
 		return
@@ -203,6 +204,14 @@ func (a *App) TicketCreate(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"id": t.ID, "status": t.Status})
 }
 
+// Ticket status machine: open → in_progress → done → closed (with reopen).
+var ticketTransitions = map[string]map[string]bool{
+	"open":        {"in_progress": true, "closed": true},
+	"in_progress": {"done": true, "open": true, "closed": true},
+	"done":        {"closed": true, "in_progress": true},
+	"closed":      {"open": true},
+}
+
 func (a *App) TicketUpdate(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var req struct {
@@ -212,9 +221,27 @@ func (a *App) TicketUpdate(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "status required")
 		return
 	}
+	cur, err := a.st.GetTicket(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", "ticket not found")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "load failed")
+		return
+	}
+	allowed := ticketTransitions[cur.Status]
+	if allowed == nil || !allowed[req.Status] {
+		httpx.Error(w, http.StatusConflict, "CONFLICT",
+			"invalid transition "+cur.Status+" → "+req.Status)
+		return
+	}
 	if err := a.st.UpdateTicketStatus(r.Context(), id, req.Status); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "update failed")
 		return
 	}
+	a.audit.Log(r, audit.Entry{
+		Action: "ticket.status", ResourceType: "ticket", ResourceID: id, Success: true,
+	})
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": req.Status})
 }

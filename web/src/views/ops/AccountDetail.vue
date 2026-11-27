@@ -13,6 +13,21 @@
           {{ t('accounts.topup') }}
         </a-button>
         <a-button
+          v-if="can('ops.accounts.topup')"
+          type="outline"
+          :disabled="!account"
+          @click="approvalOpen = true"
+        >
+          提交审批
+        </a-button>
+        <a-button
+          v-if="can('ops.accounts.write')"
+          type="text"
+          @click="router.push({ path: '/ops/approvals', query: { tab: 'tickets', account_id: id } })"
+        >
+          工单
+        </a-button>
+        <a-button
           v-if="can('ops.cdr.read')"
           type="outline"
           @click="router.push({ path: '/ops/cdrs', query: { account_id: id } })"
@@ -115,6 +130,29 @@
               <pre v-else-if="packageRaw" class="pkg-raw">{{ packageRaw }}</pre>
               <a-empty v-else :description="t('accountHub.noUsage')" />
             </a-tab-pane>
+
+            <a-tab-pane key="notes" title="CRM 备注">
+              <div class="note-form">
+                <a-textarea v-model="noteBody" :auto-size="{ minRows: 2, maxRows: 6 }" placeholder="销售跟进 / 运营备注" />
+                <a-button
+                  v-if="can('ops.accounts.write')"
+                  type="primary"
+                  :loading="noteSaving"
+                  style="margin-top: 8px"
+                  @click="addNote"
+                >
+                  添加备注
+                </a-button>
+              </div>
+              <a-spin :loading="notesLoading" style="width: 100%; display: block; margin-top: 12px">
+                <a-list v-if="notes.length" :bordered="false">
+                  <a-list-item v-for="n in notes" :key="String(n.id)">
+                    <a-list-item-meta :title="fmtNoteTime(n.created_at)" :description="String(n.body ?? '')" />
+                  </a-list-item>
+                </a-list>
+                <a-empty v-else description="暂无备注" />
+              </a-spin>
+            </a-tab-pane>
           </a-tabs>
         </a-card>
       </template>
@@ -130,6 +168,19 @@
           <a-input v-model="topupForm.reason" :placeholder="t('accounts.reasonPlaceholder')" />
         </a-form-item>
         <a-button type="primary" long :loading="submitting" @click="submitTopup">{{ t('common.submit') }}</a-button>
+      </a-form>
+    </a-drawer>
+
+    <a-drawer :visible="approvalOpen" :width="380" unmount-on-close @cancel="approvalOpen = false">
+      <template #title>充值审批申请</template>
+      <a-form :model="topupForm" layout="vertical">
+        <a-form-item :label="t('accounts.delta')" required>
+          <a-input-number v-model="topupForm.delta" :precision="2" />
+        </a-form-item>
+        <a-form-item :label="t('accounts.reason')">
+          <a-input v-model="topupForm.reason" />
+        </a-form-item>
+        <a-button type="primary" long :loading="submitting" @click="submitApproval">提交审批</a-button>
       </a-form>
     </a-drawer>
   </div>
@@ -165,9 +216,14 @@ const loading = ref(false)
 const loadError = ref('')
 const tab = ref('cdrs')
 const topupOpen = ref(false)
+const approvalOpen = ref(false)
 const submitting = ref(false)
 const topupForm = ref({ delta: 0, reason: '' })
 const idemKey = ref(uuidv4())
+const notes = ref<Record<string, unknown>[]>([])
+const notesLoading = ref(false)
+const noteBody = ref('')
+const noteSaving = ref(false)
 
 const packageRows = computed(() => {
   const u = packageUsage.value
@@ -207,6 +263,20 @@ function goRecording(callId: string) {
   router.push({ path: '/ops/recording', query: { call_id: callId } })
 }
 
+async function loadNotes() {
+  notesLoading.value = true
+  try {
+    const { data } = await http.get<{ items: Record<string, unknown>[] }>(
+      `/ops/accounts/${encodeURIComponent(id.value)}/notes`,
+    )
+    notes.value = data.items ?? []
+  } catch {
+    notes.value = []
+  } finally {
+    notesLoading.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   loadError.value = ''
@@ -223,12 +293,60 @@ async function load() {
     cdrsError.value = data.cdrs_error || ''
     packageError.value = data.package_error || ''
     packageUsage.value = data.package_usage
+    await loadNotes()
   } catch (err) {
     loadError.value = errText(err)
     account.value = null
     Message.error(loadError.value)
   } finally {
     loading.value = false
+  }
+}
+
+async function addNote() {
+  if (!noteBody.value.trim()) {
+    Message.warning('请填写备注')
+    return
+  }
+  noteSaving.value = true
+  try {
+    await http.post(`/ops/accounts/${encodeURIComponent(id.value)}/notes`, { body: noteBody.value.trim() })
+    noteBody.value = ''
+    Message.success('已添加')
+    await loadNotes()
+  } catch (err) {
+    Message.error(errText(err))
+  } finally {
+    noteSaving.value = false
+  }
+}
+
+function fmtNoteTime(v: unknown): string {
+  if (!v) return '—'
+  return new Date(String(v)).toLocaleString('zh-CN', { hour12: false })
+}
+
+async function submitApproval() {
+  const { delta, reason } = topupForm.value
+  if (!delta) {
+    Message.warning(t('accounts.nonzero'))
+    return
+  }
+  submitting.value = true
+  try {
+    await http.post('/ops/approvals', {
+      kind: 'topup',
+      account_id: id.value,
+      delta,
+      reason,
+    })
+    Message.success('审批已提交')
+    approvalOpen.value = false
+    router.push({ path: '/ops/approvals', query: { tab: 'approvals' } })
+  } catch (err) {
+    Message.error(errText(err))
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -294,5 +412,8 @@ onMounted(load)
   font-size: 12px;
   overflow: auto;
   max-height: 360px;
+}
+.note-form {
+  max-width: 560px;
 }
 </style>

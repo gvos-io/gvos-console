@@ -53,7 +53,8 @@ type Store interface {
 	AddAccountNote(ctx context.Context, n *AccountNote) error
 	ListAccountNotes(ctx context.Context, accountID string, limit int) ([]AccountNote, error)
 	CreateTicket(ctx context.Context, t *Ticket) error
-	ListTickets(ctx context.Context, status string, limit int) ([]Ticket, error)
+	GetTicket(ctx context.Context, id string) (*Ticket, error)
+	ListTickets(ctx context.Context, status, accountID string, limit int) ([]Ticket, error)
 	UpdateTicketStatus(ctx context.Context, id, status string) error
 }
 

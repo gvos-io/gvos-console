@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS console_tickets (
     id          UUID PRIMARY KEY,
     title       VARCHAR(200) NOT NULL,
     body        TEXT NOT NULL DEFAULT '',
-    status      VARCHAR(16) NOT NULL DEFAULT 'open', -- open|done|closed
+    status      VARCHAR(16) NOT NULL DEFAULT 'open', -- open|in_progress|done|closed
     created_by  UUID NOT NULL REFERENCES console_users(id),
     assignee_id UUID REFERENCES console_users(id),
     account_id  VARCHAR(64) NOT NULL DEFAULT '',
