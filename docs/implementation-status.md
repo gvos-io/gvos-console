@@ -167,6 +167,7 @@
 | FR-WH-001 投递 | done | core deliveries/replay + console Webhook 页 |
 | FR-ACCT 过滤 | done | core `parent_id`/`roots`/`q` + items 双键；console 父账户列与缩进 |
 | M3 硬化 | done | 登录锁定/refresh/JTI 吊销；`/metrics`+traceparent；OIDC 发现端点；账户 CSV；审批/备注/工单；深白标；门户 cdr-stream |
+| 真 core 冒烟 | done | 2026-11-27：内存 core `:28081` · `scripts/smoke-core-admin.ps1` 7/7 PASS（见 `docs/smoke-core-admin.md`） |
 | FR-PORTAL-001 | done | 门户登录隔离（双向 403 实测） |
 | FR-PORTAL-002 | done | 门户页面集：概览/子账户/话单(分页+导出)/套餐用量/Webhook |
 | FR-TASK-001 | done | 异步导出：任务表 + SKIP LOCKED worker + CSV 下载（真实链路 130 行导出验证） |

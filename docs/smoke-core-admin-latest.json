@@ -1,0 +1,17 @@
+﻿{
+    "passed":  [
+                   "healthz",
+                   "accounts.roots",
+                   "accounts.q",
+                   "teardown",
+                   "webhooks.list",
+                   "webhooks.deliveries",
+                   "openapi"
+               ],
+    "ok":  true,
+    "target":  "http://127.0.0.1:28081",
+    "failed":  [
+
+               ],
+    "at":  "2026-11-27T12:43:56"
+}
