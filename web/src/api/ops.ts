@@ -73,19 +73,33 @@ async function opsWrite<T>(method: 'post' | 'put' | 'delete', path: string, body
   return data
 }
 
+async function listPage<T>(path: string, keys: string[], params?: Record<string, unknown>): Promise<CursorPage<T>> {
+  const data = await opsGet<Record<string, unknown>>(path, params)
+  let items: T[] = []
+  for (const k of keys) {
+    const v = data[k]
+    if (Array.isArray(v)) {
+      items = v as T[]
+      break
+    }
+  }
+  return { items, next_cursor: String(data.next_cursor ?? '') }
+}
+
 export const api = {
-  // Accounts (FR-ACCT-*).
-  accounts: (params?: Record<string, unknown>) => opsGet<CursorPage<Account>>('/accounts', params),
+  // Accounts (FR-ACCT-*). Core may return accounts|items.
+  accounts: (params?: Record<string, unknown>) =>
+    listPage<Account>('/accounts', ['items', 'accounts'], params),
   createAccount: (a: Partial<Account>) => opsWrite<{ id?: string }>('post', '/accounts', a),
   topup: (id: string, delta: number, reason: string, idemKey: string) =>
     opsWrite<Record<string, unknown>>('post', `/accounts/${id}/topup`, { delta, reason }, { 'Idempotency-Key': idemKey }),
 
   // Rates (FR-RATE-*).
-  rates: () => opsGet<CursorPage<Rate>>('/rates'),
+  rates: () => listPage<Rate>('/rates', ['items', 'rates']),
   putRates: (rates: Rate[]) => opsWrite<Record<string, unknown>>('put', '/rates', rates),
 
   // Gateways (FR-GW-*).
-  gateways: () => opsGet<CursorPage<Gateway>>('/gateways'),
+  gateways: () => listPage<Gateway>('/gateways', ['items', 'gateways']),
   putGateways: (gws: Gateway[]) => opsWrite<Record<string, unknown>>('put', '/gateways', gws),
   deleteGateway: (id: string) => opsWrite<Record<string, unknown>>('delete', `/gateways/${encodeURIComponent(id)}`),
 
@@ -96,7 +110,7 @@ export const api = {
     account_id?: string
     dest?: string
     call_id?: string
-  }) => opsGet<CursorPage<CdrRow>>('/cdrs', params),
+  }) => listPage<CdrRow>('/cdrs', ['items', 'cdrs'], params),
 
   // Recording (FR-REC-*).
   recordingInfo: () => opsGet<{ enabled: boolean }>('/recording'),

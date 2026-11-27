@@ -1,11 +1,21 @@
 ﻿<template>
-  <a-card title="任务中心">
-    <div class="toolbar">
-      <a-button type="primary" @click="startExport" :loading="creating">新建 CDR 全量导出</a-button>
-      <a-button @click="openImport">CSV 导入费率</a-button>
-      <a-button @click="load">刷新</a-button>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      title="任务中心"
+      :loading="loading"
+      :empty="!loading && !tasks.length"
+      empty-text="暂无任务"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #toolbar>
+        <a-button type="primary" @click="startExport" :loading="creating">新建 CDR 全量导出</a-button>
+        <a-button @click="openImport">CSV 导入费率</a-button>
+      </template>
+      <template #extra>
+        <a-button @click="load">刷新</a-button>
+      </template>
+
       <a-table v-if="tasks.length" :data="tasks" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="类型" data-index="type" :width="120" />
@@ -30,10 +40,8 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无任务" />
-    </a-spin>
+    </PageShell>
 
-    <!-- CSV import: paste → preview (valid + problems) → confirm task -->
     <a-modal v-model:visible="importing" title="CSV 导入费率" :width="620" :footer="false">
       <a-steps :current="step" size="small" style="margin-bottom: 16px">
         <a-step description="粘贴 CSV">校验</a-step>
@@ -79,13 +87,14 @@
         </div>
       </div>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
+import PageShell from '@/components/PageShell.vue'
 
 interface TaskRow {
   id: string
@@ -99,6 +108,7 @@ interface TaskRow {
 
 const tasks = ref<TaskRow[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const importing = ref(false)
 const step = ref(0)
@@ -108,10 +118,12 @@ const problems = ref<{ line: number; why: string }[]>([])
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const { data } = await http.get<{ items: TaskRow[] }>('/tasks')
     tasks.value = data.items ?? []
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -207,7 +219,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
 .err { color: rgb(var(--red-6)); font-size: 12px; }
 .modal-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; }
 .problems { margin: 4px 0 0 16px; }

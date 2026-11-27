@@ -1,13 +1,24 @@
 ﻿<template>
-  <a-card title="IP 准入">
-    <a-alert type="warning" style="margin-bottom: 12px">
-      准入列表默认拒绝（default-deny）：清空规则 = 所有 SIP 源将被拒，需二次确认（confirm_empty）。
-    </a-alert>
-    <div class="toolbar">
-      <a-button type="primary" @click="creating = true">新增规则</a-button>
-      <a-button status="danger" :disabled="!rules.length" @click="clearAll">清空白名单</a-button>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      title="IP 准入"
+      :loading="loading"
+      :empty="!loading && !rules.length"
+      empty-text="准入列表为空（default-deny）"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #toolbar>
+        <a-alert type="warning" banner style="flex: 1; min-width: 200px">
+          准入列表默认拒绝（default-deny）：清空规则 = 所有 SIP 源将被拒，需二次确认（confirm_empty）。
+        </a-alert>
+      </template>
+      <template #extra>
+        <a-button type="primary" @click="creating = true">新增规则</a-button>
+        <a-button status="danger" :disabled="!rules.length" @click="clearAll">清空白名单</a-button>
+        <a-button @click="load">刷新</a-button>
+      </template>
+
       <a-table v-if="rules.length" :data="rules" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="ID" data-index="id" :width="100" />
@@ -24,8 +35,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="准入列表为空（default-deny）" />
-    </a-spin>
+    </PageShell>
 
     <a-modal v-model:visible="creating" title="新增 IP 准入规则" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
@@ -44,16 +54,18 @@
         </a-form-item>
       </a-form>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type IpRule } from '@/api/ops'
+import PageShell from '@/components/PageShell.vue'
 
 const rules = ref<IpRule[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const form = reactive({ id: '', cidr: '', action: 'allow' })
 
@@ -61,17 +73,17 @@ function normalizeCidr(raw: string): string {
   const s = raw.trim()
   if (!s) return s
   if (s.includes('/')) return s
-  // Bare IPv4/IPv6 → host route.
   return `${s}/32`
 }
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
-    // Core returns {rules,count}; CursorPage shape uses items.
     const page = (await api.ipRules()) as { items?: IpRule[]; rules?: IpRule[] }
     rules.value = page.items ?? page.rules ?? []
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -90,7 +102,6 @@ async function create() {
     return false
   }
   try {
-    // POST is full-set replace — merge onto the currently loaded list.
     await api.putIpRules([
       ...rules.value.map((r) => ({
         id: r.id,
@@ -122,7 +133,6 @@ async function del(id: string) {
   }
 }
 
-// FR-IP-001: emptying requires the double-confirm + confirm_empty.
 function clearAll() {
   Modal.confirm({
     title: '清空 IP 准入列表',
@@ -143,7 +153,3 @@ function clearAll() {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
-</style>

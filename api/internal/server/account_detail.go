@@ -38,10 +38,15 @@ func (a *App) AccountDetail(w http.ResponseWriter, r *http.Request) {
 	var account any
 	if accountResp.Status == http.StatusOK {
 		var list struct {
-			Items []map[string]any `json:"items"`
+			Items    []map[string]any `json:"items"`
+			Accounts []map[string]any `json:"accounts"`
 		}
 		if json.Unmarshal(accountResp.Body, &list) == nil {
-			for _, item := range list.Items {
+			pool := list.Items
+			if len(pool) == 0 {
+				pool = list.Accounts
+			}
+			for _, item := range pool {
 				if fmt.Sprint(item["id"]) == id {
 					account = item
 					break

@@ -164,10 +164,12 @@ func (a *App) Routes() http.Handler {
 	mux.Handle("GET /api/v1/ops/reports/views", a.wrap(a.proxyGet, "ops.reports.read"))
 	mux.Handle("POST /api/v1/ops/reports/rollup", a.writeAs("report.rollup", "ops.reports.write"))
 
-	// Webhooks admin (FR-WH-001).
+	// Webhooks admin (FR-WH-001) + delivery log/replay.
 	mux.Handle("GET /api/v1/ops/webhooks", a.wrap(a.proxyGet, "ops.webhooks.read"))
 	mux.Handle("POST /api/v1/ops/webhooks", a.writeAs("webhook.create", "ops.webhooks.write"))
 	mux.Handle("DELETE /api/v1/ops/webhooks/{id}", a.writeAs("webhook.delete", "ops.webhooks.write"))
+	mux.Handle("GET /api/v1/ops/webhooks/{id}/deliveries", a.wrap(a.proxyGet, "ops.webhooks.read"))
+	mux.Handle("POST /api/v1/ops/webhooks/deliveries/{id}/replay", a.writeAs("webhook.replay", "ops.webhooks.write"))
 
 	// AXB (FR-AXB-001).
 	mux.Handle("POST /api/v1/ops/axb/bindings", a.writeAs("axb.bind", "ops.axb.write"))

@@ -163,7 +163,9 @@
 | FR-RPT-001 | done | 报表/视图/rollup 代理 + 前端页（写按钮带确认） |
 | FR-WH-001 | done | admin Webhook CRUD（secret 仅一次展示）+ 门户侧 FR-PORTAL-002 |
 | FR-AXB-001 | done | 绑定创建/列表/解绑 + stats |
-| FR-TEAR-001 | mitigated | BFF：优先 core `POST /v1/admin/calls/{id}/teardown`；404 则 NATS `gvos.call.teardown`（需 CONSOLE_NATS_URL）；UI `/ops/teardown` |
+| FR-TEAR-001 | done | core Admin teardown + console UI；BFF 仍保留 NATS 回退 |
+| FR-WH-001 投递 | done | core deliveries/replay + console Webhook 页 |
+| FR-ACCT 过滤 | done | core `parent_id`/`roots`/`q` + items 双键；console 父账户列与缩进 |
 | FR-PORTAL-001 | done | 门户登录隔离（双向 403 实测） |
 | FR-PORTAL-002 | done | 门户页面集：概览/子账户/话单(分页+导出)/套餐用量/Webhook |
 | FR-TASK-001 | done | 异步导出：任务表 + SKIP LOCKED worker + CSV 下载（真实链路 130 行导出验证） |

@@ -34,6 +34,8 @@ const state = {
     'call-1000': { in: Buffer.from([82, 73, 70, 70, 1, 2, 3, 4]), out: Buffer.from([82, 73, 70, 70, 5, 6, 7, 8]) },
   },
   webhooks: [],
+  deliveries: [],
+  dids: [],
   axb: [],
   reports: { items: [], views: [] },
   tenantWebhooks: {},
@@ -78,8 +80,16 @@ const server = http.createServer(async (req, res) => {
   if (!authorized(req)) return err(res, 401, 'UNAUTHORIZED', 'admin token required')
 
   // ---- accounts ----
+  // (list handled below with filters)
   if (p === '/v1/admin/accounts' && req.method === 'GET') {
-    return json(res, 200, { items: state.accounts })
+    let list = state.accounts.slice()
+    const parent = url.searchParams.get('parent_id')
+    const roots = url.searchParams.get('roots')
+    const q = (url.searchParams.get('q') || '').toLowerCase()
+    if (parent) list = list.filter((a) => String(a.parent_id || '') === parent)
+    if (roots === '1' || roots === 'true') list = list.filter((a) => !a.parent_id)
+    if (q) list = list.filter((a) => (a.name || '').toLowerCase().includes(q) || String(a.id).includes(q))
+    return json(res, 200, { items: list, accounts: list, count: list.length })
   }
   if (p === '/v1/admin/accounts' && req.method === 'POST') {
     const key = req.headers['idempotency-key']
@@ -209,17 +219,44 @@ const server = http.createServer(async (req, res) => {
     // Plaintext key exactly once.
     return json(res, 201, { key: prefix + crypto.randomBytes(20).toString('hex'), prefix, role: body.role })
   }
-  if (p === '/v1/admin/webhooks' && req.method === 'GET') return json(res, 200, { items: state.webhooks })
+  if (p === '/v1/admin/webhooks' && req.method === 'GET') return json(res, 200, { items: state.webhooks, webhooks: state.webhooks })
   if (p === '/v1/admin/webhooks' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req)) || '{}')
     const hook = { id: 'wh' + (state.webhooks.length + 1), secret: 'whsec_' + crypto.randomBytes(8).toString('hex'), ...body }
     state.webhooks.push(hook)
     return json(res, 201, hook) // secret shown once, like real core
   }
-  const whDel = p.match(/^\/v1\/admin\/webhooks\/(.+)$/)
+  const whDeliv = p.match(/^\/v1\/admin\/webhooks\/([^/]+)\/deliveries$/)
+  if (whDeliv && req.method === 'GET') {
+    const items = state.deliveries.filter((d) => d.sub_id === whDeliv[1])
+    return json(res, 200, { items, deliveries: items, count: items.length })
+  }
+  const whReplay = p.match(/^\/v1\/admin\/webhooks\/deliveries\/(\d+)\/replay$/)
+  if (whReplay && req.method === 'POST') {
+    return json(res, 200, { replayed: Number(whReplay[1]), status: 'delivered', attempts: 1 })
+  }
+  const whDel = p.match(/^\/v1\/admin\/webhooks\/([^/]+)$/)
   if (whDel && req.method === 'DELETE') {
     state.webhooks = state.webhooks.filter((h) => h.id !== whDel[1])
     return json(res, 200, { ok: true })
+  }
+  if (p === '/v1/admin/dids' && req.method === 'GET') return json(res, 200, { dids: state.dids, count: state.dids.length })
+  if (p === '/v1/admin/dids' && req.method === 'POST') {
+    const body = JSON.parse((await readBody(req)) || '{}')
+    const row = { id: 'did-' + (state.dids.length + 1), enabled: true, ...body }
+    state.dids = state.dids.filter((d) => d.did_number !== row.did_number)
+    state.dids.push(row)
+    return json(res, 200, row)
+  }
+  const didDel = p.match(/^\/v1\/admin\/dids\/(.+)$/)
+  if (didDel && req.method === 'DELETE') {
+    state.dids = state.dids.filter((d) => d.did_number !== decodeURIComponent(didDel[1]))
+    return json(res, 200, { deleted: didDel[1] })
+  }
+  const tear = p.match(/^\/v1\/admin\/calls\/([^/]+)\/teardown$/)
+  if (tear && req.method === 'POST') {
+    const body = JSON.parse((await readBody(req)) || '{}')
+    return json(res, 202, { call_id: tear[1], reason: body.reason || 'admin-teardown', status: 'accepted' })
   }
   if (p === '/v1/admin/axb/bindings' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req)) || '{}')

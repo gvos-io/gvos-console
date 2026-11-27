@@ -1,9 +1,18 @@
 ﻿<template>
-  <a-card title="黑名单">
-    <div class="toolbar">
-      <a-button type="primary" @click="creating = true">新增</a-button>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      title="黑名单"
+      :loading="loading"
+      :empty="!loading && !entries.length"
+      empty-text="黑名单为空"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #extra>
+        <a-button type="primary" @click="creating = true">新增</a-button>
+        <a-button @click="load">刷新</a-button>
+      </template>
+
       <a-table v-if="entries.length" :data="entries" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="ID（scope:pattern）" data-index="id" :width="200" />
@@ -19,8 +28,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="黑名单为空" />
-    </a-spin>
+    </PageShell>
 
     <a-modal v-model:visible="creating" title="新增黑名单" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
@@ -41,25 +49,29 @@
         </a-form-item>
       </a-form>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { api, errText, type BlocklistEntry } from '@/api/ops'
+import PageShell from '@/components/PageShell.vue'
 
 const entries = ref<BlocklistEntry[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const form = reactive({ kind: 'black', scope: 'dest', pattern: '' })
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const page = await api.blocklist()
     entries.value = page.items ?? []
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -94,7 +106,3 @@ async function del(id: string) {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
-</style>

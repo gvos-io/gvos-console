@@ -10,14 +10,24 @@
     <template #toolbar>
       <a-input-search
         v-model="keyword"
-        placeholder="按名称过滤"
-        style="width: 240px"
+        placeholder="按名称/ID 过滤"
+        style="width: 220px"
         search-button
         allow-clear
+        @search="reload"
       />
+      <a-input
+        v-model="parentId"
+        placeholder="父账户 ID"
+        allow-clear
+        style="width: 140px"
+        @press-enter="reload"
+      />
+      <a-checkbox v-model="rootsOnly">仅根账户</a-checkbox>
+      <a-button type="primary" @click="reload">{{ t('common.search') }}</a-button>
     </template>
     <template #extra>
-      <a-button size="small" @click="load">{{ t('common.refresh') }}</a-button>
+      <a-button size="small" @click="reload">{{ t('common.refresh') }}</a-button>
       <a-button
         v-if="can('ops.accounts.topup')"
         type="primary"
@@ -31,7 +41,24 @@
     <a-table v-if="filtered.length" :data="filtered" :pagination="false" row-key="id" size="medium">
       <template #columns>
         <a-table-column title="账户 ID" data-index="id" :width="100" />
-        <a-table-column title="名称" data-index="name" />
+        <a-table-column title="名称" data-index="name">
+          <template #cell="{ record }">
+            <span :style="{ paddingLeft: `${depth(record) * 14}px` }">{{ record.name }}</span>
+          </template>
+        </a-table-column>
+        <a-table-column title="父账户" data-index="parent_id" :width="110">
+          <template #cell="{ record }">
+            <a-button
+              v-if="record.parent_id"
+              size="mini"
+              type="text"
+              @click="filterParent(String(record.parent_id))"
+            >
+              {{ record.parent_id }}
+            </a-button>
+            <span v-else>—</span>
+          </template>
+        </a-table-column>
         <a-table-column :title="t('accounts.rateGroup')" data-index="rate_group" :width="120" />
         <a-table-column :title="t('accounts.type')" :width="100">
           <template #cell="{ record }">{{ record.postpaid ? t('accounts.postpaid') : t('accounts.prepaid') }}</template>
@@ -53,7 +80,6 @@
         </a-table-column>
       </template>
     </a-table>
-
   </PageShell>
 
   <a-drawer :visible="!!topupTarget" :width="380" unmount-on-close @cancel="topupTarget = ''">
@@ -92,22 +118,65 @@ const accounts = ref<Account[]>([])
 const loading = ref(false)
 const errorText = ref('')
 const keyword = ref('')
+const parentId = ref('')
+const rootsOnly = ref(false)
 const topupTarget = ref('')
 const submitting = ref(false)
 const topupForm = ref({ delta: 0, reason: '' })
 const idemKey = ref(uuidv4())
 
-const filtered = computed(() =>
-  keyword.value
-    ? accounts.value.filter((a) => (a.name ?? '').includes(keyword.value))
-    : accounts.value,
-)
+const byId = computed(() => {
+  const m = new Map<string, Account>()
+  for (const a of accounts.value) m.set(a.id, a)
+  return m
+})
 
-async function load() {
+function depth(a: Account): number {
+  let d = 0
+  let cur = a.parent_id
+  const seen = new Set<string>()
+  while (cur && !seen.has(String(cur)) && d < 8) {
+    seen.add(String(cur))
+    d++
+    cur = byId.value.get(String(cur))?.parent_id
+  }
+  return d
+}
+
+const filtered = computed(() => {
+  // Prefer tree-ish order: parents before children when unfiltered.
+  const list = [...accounts.value]
+  list.sort((a, b) => {
+    const da = depth(a)
+    const db = depth(b)
+    if (da !== db) return da - db
+    return String(a.id).localeCompare(String(b.id))
+  })
+  const q = keyword.value.trim()
+  if (!q) return list
+  return list.filter(
+    (a) =>
+      (a.name ?? '').includes(q) ||
+      String(a.id).includes(q) ||
+      String(a.username ?? '').includes(q),
+  )
+})
+
+function filterParent(id: string) {
+  parentId.value = id
+  rootsOnly.value = false
+  reload()
+}
+
+async function reload() {
   loading.value = true
   errorText.value = ''
   try {
-    const page = await opsApi.accounts()
+    const params: Record<string, unknown> = {}
+    if (parentId.value.trim()) params.parent_id = parentId.value.trim()
+    if (rootsOnly.value) params.roots = '1'
+    if (keyword.value.trim()) params.q = keyword.value.trim()
+    const page = await opsApi.accounts(params)
     accounts.value = page.items ?? []
   } catch (err) {
     errorText.value = errText(err)
@@ -135,7 +204,7 @@ function submitTopup() {
         Message.success('已提交')
         topupTarget.value = ''
         idemKey.value = uuidv4()
-        await load()
+        await reload()
       } catch (err) {
         Message.error(errText(err))
       } finally {
@@ -145,5 +214,5 @@ function submitTopup() {
   })
 }
 
-onMounted(load)
+onMounted(reload)
 </script>

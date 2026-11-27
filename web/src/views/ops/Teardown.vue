@@ -1,5 +1,5 @@
 <template>
-  <a-card :title="t('teardown.title')">
+  <PageShell :title="t('teardown.title')" :loading="false">
     <a-alert type="warning" style="margin-bottom: 16px">
       {{ t('teardown.warning') }}
     </a-alert>
@@ -23,7 +23,7 @@
         </a-button>
       </a-space>
     </a-form>
-  </a-card>
+  </PageShell>
 </template>
 
 <script setup lang="ts">
@@ -33,6 +33,7 @@ import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
 import { useSession } from '@/store/session'
+import PageShell from '@/components/PageShell.vue'
 
 const { t } = useI18n()
 const router = useRouter()

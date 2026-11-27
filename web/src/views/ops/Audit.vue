@@ -1,22 +1,27 @@
 <template>
-  <a-card title="操作审计">
-    <div class="toolbar">
+  <PageShell
+    title="操作审计"
+    :loading="loading"
+    :empty="!loading && !rows.length"
+    empty-text="暂无审计记录"
+    :error="errorText"
+    @clear-error="errorText = ''"
+  >
+    <template #toolbar>
       <a-input-search
         v-model="actionFilter"
         placeholder="按 action 过滤，如 account.topup"
         style="width: 280px"
         search-button
+        allow-clear
         @search="reset"
       />
+    </template>
+    <template #extra>
       <a-button @click="reset">刷新</a-button>
-    </div>
-    <a-table
-      :data="rows"
-      :loading="loading"
-      :pagination="false"
-      row-key="id"
-      size="medium"
-    >
+    </template>
+
+    <a-table v-if="rows.length" :data="rows" :pagination="false" row-key="id" size="medium">
       <template #columns>
         <a-table-column title="时间" data-index="created_at" :width="180">
           <template #cell="{ record }">{{ fmtTime(record.created_at) }}</template>
@@ -36,25 +41,28 @@
         <a-table-column title="IP" data-index="ip" :width="130" />
       </template>
     </a-table>
-    <div class="pager">
+    <div v-if="rows.length" class="pager">
       <a-button v-if="nextCursor" :loading="loading" @click="loadMore">加载更多</a-button>
       <span v-else class="end">已到末页</span>
     </div>
-  </a-card>
+  </PageShell>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { listAudit, errText, type AuditItem } from '@/api/client'
 import { Message } from '@arco-design/web-vue'
+import PageShell from '@/components/PageShell.vue'
 
 const rows = ref<AuditItem[]>([])
 const nextCursor = ref('')
 const loading = ref(false)
+const errorText = ref('')
 const actionFilter = ref('')
 
 async function load(cursor?: string) {
   loading.value = true
+  errorText.value = ''
   try {
     const page = await listAudit({
       cursor: cursor || undefined,
@@ -65,6 +73,7 @@ async function load(cursor?: string) {
     else rows.value = page.items
     nextCursor.value = page.next_cursor
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -88,11 +97,6 @@ onMounted(() => load())
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-}
 .pager {
   margin-top: 12px;
   display: flex;

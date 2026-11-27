@@ -1,9 +1,18 @@
 ﻿<template>
-  <a-card title="AXB 隐私号绑定">
-    <div class="toolbar">
-      <a-button type="primary" @click="creating = true">新建绑定</a-button>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      title="AXB 隐私号绑定"
+      :loading="loading"
+      :empty="!loading && !binds.length"
+      empty-text="暂无绑定"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #extra>
+        <a-button type="primary" @click="creating = true">新建绑定</a-button>
+        <a-button @click="load">刷新</a-button>
+      </template>
+
       <a-table v-if="binds.length" :data="binds" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="ID" data-index="id" :width="100" />
@@ -19,8 +28,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无绑定" />
-    </a-spin>
+    </PageShell>
 
     <a-modal v-model:visible="creating" title="新建 AXB 绑定" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
@@ -35,13 +43,14 @@
         </a-form-item>
       </a-form>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
+import PageShell from '@/components/PageShell.vue'
 
 interface Bind {
   id: string
@@ -52,15 +61,18 @@ interface Bind {
 
 const binds = ref<Bind[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const form = reactive({ a: '', b: '', ttlMinutes: 60 })
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const { data } = await http.get<{ items: Bind[] }>('/ops/axb/bindings')
     binds.value = data.items ?? []
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -99,7 +111,3 @@ async function unbind(id: string) {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
-</style>

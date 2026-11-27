@@ -1,10 +1,21 @@
 ﻿<template>
-  <a-card title="API Key 管理">
-    <div class="toolbar">
-      <a-button type="primary" @click="creating = true">创建 Key</a-button>
-      <span class="hint">明文 key 仅创建时展示一次</span>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      title="API Key 管理"
+      :loading="loading"
+      :empty="!loading && !keys.length"
+      empty-text="暂无 API Key"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #toolbar>
+        <span class="hint">明文 key 仅创建时展示一次</span>
+      </template>
+      <template #extra>
+        <a-button type="primary" @click="creating = true">创建 Key</a-button>
+        <a-button @click="load">刷新</a-button>
+      </template>
+
       <a-table v-if="keys.length" :data="keys" :pagination="false" row-key="prefix" size="medium">
         <template #columns>
           <a-table-column title="前缀" data-index="prefix" :width="160" />
@@ -21,8 +32,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无 API Key" />
-    </a-spin>
+    </PageShell>
 
     <a-modal v-model:visible="creating" title="创建 API Key" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
@@ -40,7 +50,6 @@
       </a-form>
     </a-modal>
 
-    <!-- One-time plaintext display. -->
     <a-modal v-model:visible="showOnce" title="Key 已创建 — 请立即复制" :mask-closable="false" @ok="showOnce = false">
       <a-alert type="warning" style="margin-bottom: 12px">明文仅展示这一次，关闭后无法找回。</a-alert>
       <div class="key-box">
@@ -48,16 +57,18 @@
         <a-button size="small" @click="copy">复制</a-button>
       </div>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
+import PageShell from '@/components/PageShell.vue'
 
 const keys = ref<{ prefix: string; role: string; tenant_id?: string }[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const form = reactive({ role: 'operator', tenantId: '' })
 const plaintext = ref('')
@@ -65,10 +76,12 @@ const showOnce = ref(false)
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const page = await api.keys()
     keys.value = page.items ?? []
   } catch (err) {
+    errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
     loading.value = false
@@ -111,7 +124,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .hint { color: var(--color-text-3); font-size: 12px; }
 .key-box {
   display: flex;
