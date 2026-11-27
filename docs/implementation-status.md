@@ -108,17 +108,17 @@
 | FR-ACCT-002 | done | ZCode 2026-11-22 | 创建走 money 幂等通道（Idempotency-Key）+ 审计 |
 | FR-ACCT-003 | done | ZCode 2026-11-22 | 充值：BFF 侧幂等三层（console_idempotency_keys 表 + 重放 + 409 冲突检测）+ 前端二次确认；真 PG 实测：双击只扣一笔 |
 | FR-RATE-001 | done | ZCode 2026-11-22 | 列表 + 前端表格 |
-| FR-RATE-002 | done | ZCode 2026-11-22 | PUT 整组替换 + 前端 JSON 编辑器（校验/格式化）+ 确认 |
+| FR-RATE-002 | done | ZCode 2026-11-22 | PUT 整组替换 + 通用 ConfigReplaceDiff（prefix 键 diff）+ 确认 |
 | FR-PKG-001 | done | ZCode 2026-11-22 | GET/PUT 代理（套餐列表/定义） |
 | FR-PKG-002 | done | ZCode 2026-11-22 | 用量查询代理（ops.packages.read） |
 | FR-GW-001 | done | ZCode 2026-11-22 | 列表 + 单条删除 + 前端表格 |
-| FR-GW-002 | done | ZCode 2026-11-22 | PUT 整组替换 + 前端 diff（新增/移除/保留计数）+ 确认 |
+| FR-GW-002 | done | ZCode 2026-11-22 | PUT 整组替换 + 通用 ConfigReplaceDiff（id 键；新增/移除/变更/保留）+ 确认 |
 | FR-CDR-001 | done | ZCode 2026-11-22 | cursor 翻页代理 + 前端加载更多 |
 | FR-CDR-002 | done | ZCode 2026-11-22 | P0：前端 CSV 导出（BOM+转义）；P1 异步全量待 FR-TASK-001 |
 | FR-REC-001 | done | ZCode 2026-11-22 | 全局开关 GET/POST + 前端 switch + 确认 |
 | FR-REC-002 | done | ZCode 2026-11-22 | 录音轨列表 + 流式播放/下载代理（Content-Type 透传，core key 不出服务端） |
 | FR-RISK-001 | done | ZCode 2026-11-22 | 规则列表代理 + 前端 JSON 展示 |
-| FR-RISK-002 | done | ZCode 2026-11-22 | 整组替换 + 前端编辑弹窗 + 确认 + 审计 |
+| FR-RISK-002 | done | ZCode 2026-11-22 | 整组替换 + 通用 ConfigReplaceDiff 预览 + 确认 + 审计 |
 | FR-BL-001 | done | ZCode 2026-11-22 | 列表/新增/删除（id=scope:pattern）+ 审计 |
 | FR-IP-001 | done | ZCode 2026-11-22 | 增删 + 清空二次确认（confirm_empty）+ 409 CONFIRM_REQUIRED 处理；真链路实测 409→确认→200 |
 | FR-REG-001 | done | ZCode 2026-11-22 | 只读列表 + 前端过滤 |

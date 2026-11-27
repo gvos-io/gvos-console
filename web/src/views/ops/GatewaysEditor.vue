@@ -8,17 +8,11 @@
     </a-alert>
     <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
 
-    <!-- Diff summary: removed / added / kept. -->
-    <div v-if="diff" class="diff">
-      <div>新增 <b class="add">{{ diff.added.length }}</b> · 移除 <b class="del">{{ diff.removed.length }}</b> · 保留 <b>{{ diff.kept }}</b></div>
-      <ul v-if="diff.removed.length" class="del-list">
-        <li v-for="id in diff.removed" :key="id">移除网关 {{ id }}</li>
-      </ul>
-    </div>
+    <ConfigReplaceDiff :diff="diff" label="网关 Diff" show-added />
 
     <a-form :model="{}" layout="vertical">
       <a-form-item label="网关集 JSON（数组：id/addr/priority/enabled）">
-        <a-textarea v-model="jsonText" :auto-size="{ minRows: 8, maxRows: 20 }" />
+        <a-textarea v-model="jsonText" :auto-size="{ minRows: 8, maxRows: 20 }" @change="onEdit" />
       </a-form-item>
       <a-space>
         <a-button @click="computeDiff">计算 Diff</a-button>
@@ -35,11 +29,14 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type Gateway } from '@/api/ops'
+import ConfigReplaceDiff from '@/components/ConfigReplaceDiff.vue'
+import { diffKeyedArrays, diffSummary, type ConfigDiffResult } from '@/utils/configDiff'
 
+const KEYS = ['id']
 const router = useRouter()
 const jsonText = ref('[]')
 const original = ref<Gateway[]>([])
-const diff = ref<{ added: Gateway[]; removed: string[]; kept: number } | null>(null)
+const diff = ref<ConfigDiffResult | null>(null)
 const submitting = ref(false)
 const parseError = ref('')
 
@@ -48,6 +45,7 @@ async function load() {
     const page = await api.gateways()
     original.value = page.items ?? []
     jsonText.value = JSON.stringify(original.value, null, 2)
+    diff.value = null
   } catch (err) {
     Message.error(errText(err))
   }
@@ -70,16 +68,15 @@ function parse(): Gateway[] | null {
   }
 }
 
+function onEdit() {
+  diff.value = null
+  parseError.value = ''
+}
+
 function computeDiff() {
   const parsed = parse()
   if (!parsed) return
-  const oldIds = new Set(original.value.map((g) => g.id))
-  const newIds = new Set(parsed.map((g) => g.id))
-  diff.value = {
-    added: parsed.filter((g) => !oldIds.has(g.id)),
-    removed: [...oldIds].filter((id) => !newIds.has(id)),
-    kept: parsed.filter((g) => oldIds.has(g.id)).length,
-  }
+  diff.value = diffKeyedArrays(original.value, parsed, KEYS)
   Message.success('Diff 已更新')
 }
 
@@ -88,7 +85,7 @@ function submit() {
   if (!parsed || !diff.value) return
   Modal.confirm({
     title: '整组替换网关',
-    content: `新增 ${diff.value.added.length}，移除 ${diff.value.removed.length}，保留 ${diff.value.kept}。替换立即生效并影响路由。`,
+    content: `${diffSummary(diff.value)}。替换立即生效并影响路由。`,
     okText: '确认替换',
     cancelText: '取消',
     onOk: async () => {
@@ -113,13 +110,4 @@ onMounted(load)
 .nav {
   margin: -4px 0 8px;
 }
-.diff {
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
-}
-.add { color: rgb(var(--green-6)); }
-.del { color: rgb(var(--red-6)); }
-.del-list { margin: 4px 0 0 18px; color: rgb(var(--red-6)); }
 </style>

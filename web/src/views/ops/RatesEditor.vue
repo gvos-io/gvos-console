@@ -7,18 +7,24 @@
       {{ t('rates.replaceWarning') }}
     </a-alert>
     <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
+
+    <ConfigReplaceDiff :diff="diff" label="费率 Diff" />
+
     <a-form :model="{}" layout="vertical">
       <a-form-item :label="t('rates.jsonPlaceholder')">
         <a-textarea
           v-model="jsonText"
           :auto-size="{ minRows: 10, maxRows: 24 }"
           placeholder='[{"prefix":"86","price":0.06,"init_dur":60,"step_dur":6}]'
-          @change="parseError = ''"
+          @change="onEdit"
         />
       </a-form-item>
       <a-space>
         <a-button @click="format">{{ t('rates.validate') }}</a-button>
-        <a-button type="primary" :loading="submitting" @click="submit">{{ t('rates.submit') }}</a-button>
+        <a-button @click="computeDiff">计算 Diff</a-button>
+        <a-button type="primary" status="danger" :disabled="!diff" :loading="submitting" @click="submit">
+          {{ t('rates.submit') }}
+        </a-button>
       </a-space>
       <div v-if="parsedCount >= 0" class="hint">{{ t('rates.previewCount', { n: parsedCount }) }}</div>
     </a-form>
@@ -31,19 +37,26 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type Rate } from '@/api/ops'
+import ConfigReplaceDiff from '@/components/ConfigReplaceDiff.vue'
+import { diffKeyedArrays, diffSummary, type ConfigDiffResult } from '@/utils/configDiff'
 
+const KEYS = ['prefix']
 const { t } = useI18n()
 const router = useRouter()
 const jsonText = ref('[]')
+const original = ref<Rate[]>([])
 const submitting = ref(false)
 const parseError = ref('')
 const parsedCount = ref(-1)
+const diff = ref<ConfigDiffResult | null>(null)
 
 async function load() {
   try {
     const page = await api.rates()
-    jsonText.value = JSON.stringify(page.items ?? [], null, 2)
-    parsedCount.value = (page.items ?? []).length
+    original.value = page.items ?? []
+    jsonText.value = JSON.stringify(original.value, null, 2)
+    parsedCount.value = original.value.length
+    diff.value = null
   } catch (err) {
     Message.error(errText(err))
   }
@@ -64,8 +77,14 @@ function parse(): Rate[] | null {
   } catch (e) {
     parseError.value = e instanceof Error ? e.message : 'JSON 格式错误：需为对象数组'
     parsedCount.value = -1
+    diff.value = null
     return null
   }
+}
+
+function onEdit() {
+  diff.value = null
+  parseError.value = ''
 }
 
 function format() {
@@ -76,12 +95,19 @@ function format() {
   }
 }
 
-function submit() {
+function computeDiff() {
   const parsed = parse()
   if (!parsed) return
+  diff.value = diffKeyedArrays(original.value, parsed, KEYS)
+  Message.success('Diff 已更新')
+}
+
+function submit() {
+  const parsed = parse()
+  if (!parsed || !diff.value) return
   Modal.confirm({
     title: t('rates.confirmReplace'),
-    content: `将用 ${parsed.length} 条费率替换现有全部费率。此操作立即生效。`,
+    content: `${diffSummary(diff.value)}。将用 ${parsed.length} 条费率替换现有全部费率，立即生效。`,
     okText: '确认替换',
     cancelText: t('common.cancel'),
     onOk: async () => {

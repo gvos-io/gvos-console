@@ -22,7 +22,7 @@
           <a-tag :color="info.session_backend === 'redis' ? 'green' : 'orangered'">
             {{ info.session_backend || 'memory' }}
           </a-tag>
-          <span v-if="info.redis_configured === 'true' || info.redis_configured === true" class="hint">
+          <span v-if="info.redis_configured === 'true'" class="hint">
             （REDIS_URL 已配置）
           </span>
         </a-descriptions-item>
