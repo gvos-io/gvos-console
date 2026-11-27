@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="hub">
     <div class="hub-nav">
-      <a-button type="text" @click="router.push('/ops/accounts')">← 账户列表</a-button>
+      <a-button type="text" @click="router.push('/ops/accounts')">{{ t('accountHub.backList') }}</a-button>
       <a-space>
         <a-button size="small" @click="load">{{ t('common.refresh') }}</a-button>
         <a-button
@@ -18,14 +18,14 @@
           :disabled="!account"
           @click="approvalOpen = true"
         >
-          提交审批
+          {{ t('approvals.submitApproval') }}
         </a-button>
         <a-button
           v-if="can('ops.accounts.write')"
           type="text"
           @click="router.push({ path: '/ops/approvals', query: { tab: 'tickets', account_id: id } })"
         >
-          工单
+          {{ t('approvals.ticketShort') }}
         </a-button>
         <a-button
           v-if="can('ops.cdr.read')"
@@ -131,9 +131,9 @@
               <a-empty v-else :description="t('accountHub.noUsage')" />
             </a-tab-pane>
 
-            <a-tab-pane key="notes" title="CRM 备注">
+            <a-tab-pane key="notes" :title="t('approvals.notesTab')">
               <div class="note-form">
-                <a-textarea v-model="noteBody" :auto-size="{ minRows: 2, maxRows: 6 }" placeholder="销售跟进 / 运营备注" />
+                <a-textarea v-model="noteBody" :auto-size="{ minRows: 2, maxRows: 6 }" :placeholder="t('approvals.notePlaceholder')" />
                 <a-button
                   v-if="can('ops.accounts.write')"
                   type="primary"
@@ -141,7 +141,7 @@
                   style="margin-top: 8px"
                   @click="addNote"
                 >
-                  添加备注
+                  {{ t('approvals.addNote') }}
                 </a-button>
               </div>
               <a-spin :loading="notesLoading" style="width: 100%; display: block; margin-top: 12px">
@@ -150,7 +150,7 @@
                     <a-list-item-meta :title="fmtNoteTime(n.created_at)" :description="String(n.body ?? '')" />
                   </a-list-item>
                 </a-list>
-                <a-empty v-else description="暂无备注" />
+                <a-empty v-else :description="t('approvals.noNotes')" />
               </a-spin>
             </a-tab-pane>
           </a-tabs>
@@ -172,7 +172,7 @@
     </a-drawer>
 
     <a-drawer :visible="approvalOpen" :width="380" unmount-on-close @cancel="approvalOpen = false">
-      <template #title>充值审批申请</template>
+      <template #title>{{ t('approvals.approvalDrawer') }}</template>
       <a-form :model="topupForm" layout="vertical">
         <a-form-item :label="t('accounts.delta')" required>
           <a-input-number v-model="topupForm.delta" :precision="2" />
@@ -180,7 +180,7 @@
         <a-form-item :label="t('accounts.reason')">
           <a-input v-model="topupForm.reason" />
         </a-form-item>
-        <a-button type="primary" long :loading="submitting" @click="submitApproval">提交审批</a-button>
+        <a-button type="primary" long :loading="submitting" @click="submitApproval">{{ t('approvals.submitApproval') }}</a-button>
       </a-form>
     </a-drawer>
   </div>
@@ -305,14 +305,14 @@ async function load() {
 
 async function addNote() {
   if (!noteBody.value.trim()) {
-    Message.warning('请填写备注')
+    Message.warning(t('approvals.needNote'))
     return
   }
   noteSaving.value = true
   try {
     await http.post(`/ops/accounts/${encodeURIComponent(id.value)}/notes`, { body: noteBody.value.trim() })
     noteBody.value = ''
-    Message.success('已添加')
+    Message.success(t('approvals.noteAdded'))
     await loadNotes()
   } catch (err) {
     Message.error(errText(err))
@@ -340,7 +340,7 @@ async function submitApproval() {
       delta,
       reason,
     })
-    Message.success('审批已提交')
+    Message.success(t('approvals.approvalSubmitted'))
     approvalOpen.value = false
     router.push({ path: '/ops/approvals', query: { tab: 'approvals' } })
   } catch (err) {

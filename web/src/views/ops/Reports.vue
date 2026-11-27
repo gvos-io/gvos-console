@@ -1,44 +1,47 @@
 ﻿<template>
   <PageShell
-    title="报表"
+    :title="t('menu.reports')"
     :loading="loading"
     :empty="!loading && !reports.length && !views.length"
-    empty-text="暂无报表数据"
+    :empty-text="t('reports.empty')"
     :error="errorText"
     @clear-error="errorText = ''"
   >
     <template #extra>
-      <a-button @click="load">刷新</a-button>
-      <a-button v-if="canWrite" type="primary" status="warning" @click="rollup">触发 Rollup 汇总</a-button>
+      <a-button @click="load">{{ t('common.refresh') }}</a-button>
+      <a-button v-if="canWrite" type="primary" status="warning" @click="rollup">{{ t('reports.rollup') }}</a-button>
     </template>
 
     <div v-if="reports.length || views.length">
-      <h4 class="section-title">报表列表</h4>
+      <h4 class="section-title">{{ t('reports.listTitle') }}</h4>
       <a-table v-if="reports.length" :data="reports" :pagination="false" row-key="id" size="medium" style="margin-bottom: 24px">
         <template #columns>
-          <a-table-column title="报表" data-index="name" />
-          <a-table-column title="周期" data-index="period" :width="120" />
+          <a-table-column :title="t('reports.reportCol')" data-index="name" />
+          <a-table-column :title="t('reports.periodCol')" data-index="period" :width="120" />
         </template>
       </a-table>
-      <a-empty v-else description="暂无报表数据" style="margin-bottom: 24px" />
+      <a-empty v-else :description="t('reports.empty')" style="margin-bottom: 24px" />
 
-      <h4 class="section-title">报表视图</h4>
+      <h4 class="section-title">{{ t('reports.viewsTitle') }}</h4>
       <a-table v-if="views.length" :data="views" :pagination="false" row-key="id" size="medium">
         <template #columns>
-          <a-table-column title="视图" data-index="name" />
+          <a-table-column :title="t('reports.viewCol')" data-index="name" />
         </template>
       </a-table>
-      <a-empty v-else description="暂无视图" />
+      <a-empty v-else :description="t('reports.noViews')" />
     </div>
   </PageShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
 import { useSession } from '@/store/session'
 import PageShell from '@/components/PageShell.vue'
+
+const { t } = useI18n()
 
 const session = useSession()
 const canWrite = computed(() => session.can('ops.reports.write'))
@@ -72,12 +75,12 @@ async function httpGet(p: string): Promise<{ items?: unknown[] }> {
 
 function rollup() {
   Modal.confirm({
-    title: '触发 Rollup 汇总',
-    content: '将对报表数据执行汇总计算，可能耗时。',
+    title: t('reports.rollupTitle'),
+    content: t('reports.rollupBody'),
     onOk: async () => {
       try {
         await http.post('/ops/reports/rollup', {})
-        Message.success('汇总已触发')
+        Message.success(t('reports.rollupOk'))
         await load()
       } catch (err) {
         Message.error(errText(err))

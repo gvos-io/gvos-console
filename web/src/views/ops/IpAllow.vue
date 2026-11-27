@@ -1,35 +1,35 @@
 ﻿<template>
   <div>
     <PageShell
-      title="IP 准入"
+      :title="t('menu.ipallow')"
       :loading="loading"
       :empty="!loading && !rules.length"
-      empty-text="准入列表为空（default-deny）"
+      :empty-text="t('ipallow.empty')"
       :error="errorText"
       @clear-error="errorText = ''"
     >
       <template #toolbar>
         <a-alert type="warning" banner style="flex: 1; min-width: 200px">
-          准入列表默认拒绝（default-deny）：清空规则 = 所有 SIP 源将被拒，需二次确认（confirm_empty）。
+          {{ t('ipallow.denyWarning') }}
         </a-alert>
       </template>
       <template #extra>
-        <a-button type="primary" @click="creating = true">新增规则</a-button>
-        <a-button status="danger" :disabled="!rules.length" @click="clearAll">清空白名单</a-button>
-        <a-button @click="load">刷新</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('ipallow.addRule') }}</a-button>
+        <a-button status="danger" :disabled="!rules.length" @click="clearAll">{{ t('ipallow.clearAll') }}</a-button>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
       </template>
 
       <a-table v-if="rules.length" :data="rules" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="ID" data-index="id" :width="100" />
-          <a-table-column title="CIDR" data-index="cidr" />
-          <a-table-column title="动作" :width="100">
+          <a-table-column :title="t('ipallow.cidr')" data-index="cidr" />
+          <a-table-column :title="t('ipallow.action')" :width="100">
             <template #cell="{ record }">{{ record.action ?? 'allow' }}</template>
           </a-table-column>
-          <a-table-column title="操作" :width="90">
+          <a-table-column :title="t('common.actions')" :width="90">
             <template #cell="{ record }">
-              <a-popconfirm content="确认删除？若为最后一条将被拒绝（409）。" type="warning" @ok="del(record.id)">
-                <a-button size="mini" status="danger" type="text">删除</a-button>
+              <a-popconfirm :content="t('ipallow.deleteConfirm')" type="warning" @ok="del(record.id)">
+                <a-button size="mini" status="danger" type="text">{{ t('common.delete') }}</a-button>
               </a-popconfirm>
             </template>
           </a-table-column>
@@ -37,16 +37,16 @@
       </a-table>
     </PageShell>
 
-    <a-modal v-model:visible="creating" title="新增 IP 准入规则" @before-ok="create" unmount-on-close>
+    <a-modal v-model:visible="creating" :title="t('ipallow.createTitle')" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
-        <a-form-item label="规则 ID" required>
-          <a-input v-model="form.id" placeholder="如 office / net（唯一）" />
+        <a-form-item :label="t('ipallow.ruleId')" required>
+          <a-input v-model="form.id" :placeholder="t('ipallow.ruleIdPlaceholder')" />
         </a-form-item>
-        <a-form-item label="CIDR" required>
+        <a-form-item :label="t('ipallow.cidr')" required>
           <a-input v-model="form.cidr" placeholder="如 10.1.2.0/24 或 127.0.0.1/32" />
-          <template #extra>单 IP 请写 /32；裸 IP 会自动补成 /32</template>
+          <template #extra>{{ t('ipallow.cidrExtra') }}</template>
         </a-form-item>
-        <a-form-item label="动作">
+        <a-form-item :label="t('ipallow.action')">
           <a-select v-model="form.action">
             <a-option value="allow">allow</a-option>
             <a-option value="deny">deny</a-option>
@@ -59,9 +59,12 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type IpRule } from '@/api/ops'
 import PageShell from '@/components/PageShell.vue'
+
+const { t } = useI18n()
 
 const rules = ref<IpRule[]>([])
 const loading = ref(false)
@@ -114,7 +117,7 @@ async function create() {
     form.id = ''
     form.cidr = ''
     form.action = 'allow'
-    Message.success('已添加')
+    Message.success(t('common.added'))
     await load()
     return true
   } catch (err) {
@@ -126,7 +129,7 @@ async function create() {
 async function del(id: string) {
   try {
     await api.deleteIpRule(id)
-    Message.success('已删除')
+    Message.success(t('common.deleted'))
     await load()
   } catch (err) {
     Message.error(errText(err))
@@ -135,14 +138,14 @@ async function del(id: string) {
 
 function clearAll() {
   Modal.confirm({
-    title: '清空 IP 准入列表',
-    content: '这将使所有 SIP 源被立即拒绝（default-deny，边缘数秒内生效）。确定清空？',
-    okText: '确认清空',
-    cancelText: '取消',
+    title: t('ipallow.clearConfirmTitle'),
+    content: t('ipallow.clearConfirmBody'),
+    okText: t('ipallow.confirmClearOk'),
+    cancelText: t('common.cancel'),
     onOk: async () => {
       try {
         await api.putIpRulesEmpty([])
-        Message.success('已清空')
+        Message.success(t('ipallow.cleared'))
         await load()
       } catch (err) {
         Message.error(errText(err))

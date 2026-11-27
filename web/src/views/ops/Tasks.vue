@@ -1,40 +1,40 @@
 ﻿<template>
   <div>
     <PageShell
-      title="任务中心"
+      :title="t('menu.tasks')"
       :loading="loading"
       :empty="!loading && !tasks.length"
-      empty-text="暂无任务"
+      :empty-text="t('tasks.empty')"
       :error="errorText"
       @clear-error="errorText = ''"
     >
       <template #toolbar>
-        <a-button type="primary" @click="startExport" :loading="creating">新建 CDR 全量导出</a-button>
-        <a-button @click="openImport('rate')">CSV 导入费率</a-button>
-        <a-button @click="openImport('account')">CSV 导入账户</a-button>
+        <a-button type="primary" @click="startExport" :loading="creating">{{ t('tasks.newExport') }}</a-button>
+        <a-button @click="openImport('rate')">{{ t('tasks.importRates') }}</a-button>
+        <a-button @click="openImport('account')">{{ t('tasks.importAccount') }}</a-button>
       </template>
       <template #extra>
-        <a-button @click="load">刷新</a-button>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
       </template>
 
       <a-table v-if="tasks.length" :data="tasks" :pagination="false" row-key="id" size="medium">
         <template #columns>
-          <a-table-column title="类型" data-index="type" :width="120" />
-          <a-table-column title="状态" :width="110">
+          <a-table-column :title="t('tasks.type')" data-index="type" :width="120" />
+          <a-table-column :title="t('tasks.status')" :width="110">
             <template #cell="{ record }">
               <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
             </template>
           </a-table-column>
-          <a-table-column title="进度" :width="90">
+          <a-table-column :title="t('tasks.progress')" :width="90">
             <template #cell="{ record }">{{ record.progress }}</template>
           </a-table-column>
-          <a-table-column title="创建时间" :width="170">
+          <a-table-column :title="t('tasks.createdAt')" :width="170">
             <template #cell="{ record }">{{ fmt(record.created_at) }}</template>
           </a-table-column>
-          <a-table-column title="结果">
+          <a-table-column :title="t('tasks.result')">
             <template #cell="{ record }">
               <a-button v-if="record.status === 'succeeded'" size="small" type="text" @click="download(record)">
-                下载 CSV
+                {{ t('common.download') }}
               </a-button>
               <span v-else-if="record.error_message" class="err">{{ record.error_message }}</span>
             </template>
@@ -43,11 +43,16 @@
       </a-table>
     </PageShell>
 
-    <a-modal v-model:visible="importing" :title="importKind === 'account' ? 'CSV 导入账户' : 'CSV 导入费率'" :width="620" :footer="false">
+    <a-modal
+      v-model:visible="importing"
+      :title="importKind === 'account' ? t('tasks.importAccountTitle') : t('tasks.importTitle')"
+      :width="620"
+      :footer="false"
+    >
       <a-steps :current="step" size="small" style="margin-bottom: 16px">
-        <a-step description="粘贴 CSV">校验</a-step>
-        <a-step description="核对行集">预览</a-step>
-        <a-step description="提交任务">确认</a-step>
+        <a-step :description="t('tasks.stepPaste')">{{ t('tasks.stepValidate') }}</a-step>
+        <a-step :description="t('tasks.stepRows')">{{ t('tasks.stepPreview') }}</a-step>
+        <a-step :description="t('tasks.stepSubmit')">{{ t('tasks.stepConfirm') }}</a-step>
       </a-steps>
 
       <div v-if="step === 0">
@@ -57,13 +62,13 @@
           :placeholder="importKind === 'account' ? 'name,username,parent_id,rate_group,credit&#10;客户A,3001,,default,10' : 'prefix,price,init_dur,step_dur&#10;86,0.06,60,6'"
         />
         <div class="modal-actions">
-          <a-button type="primary" @click="preview">校验并预览</a-button>
+          <a-button type="primary" @click="preview">{{ t('tasks.validatePreview') }}</a-button>
         </div>
       </div>
 
       <div v-else-if="step === 1">
         <a-alert type="success" style="margin-bottom: 8px">
-          {{ valid.length }} 行有效；{{ problems.length }} 行有问题（将跳过）。
+          {{ t('tasks.validRows', { n: valid.length, m: problems.length }) }}
         </a-alert>
         <a-alert v-if="problems.length" type="warning" style="margin-bottom: 8px">
           <ul class="problems">
@@ -86,19 +91,19 @@
           </template>
         </a-table>
         <div class="modal-actions">
-          <a-button @click="step = 0">上一步</a-button>
-          <a-button type="primary" @click="step = 2">下一步</a-button>
+          <a-button @click="step = 0">{{ t('tasks.prev') }}</a-button>
+          <a-button type="primary" @click="step = 2">{{ t('tasks.next') }}</a-button>
         </div>
       </div>
 
       <div v-else>
         <a-alert type="warning">
-          <template v-if="importKind === 'account'">将逐条创建 {{ valid.length }} 个账户（幂等 key 按任务行）。</template>
-          <template v-else>提交将<strong>整组替换</strong> core 费率表（{{ valid.length }} 条）。</template>
+          <template v-if="importKind === 'account'">{{ t('tasks.confirmAccountImport', { n: valid.length }) }}</template>
+          <template v-else>{{ t('tasks.confirmImport', { n: valid.length }) }}</template>
         </a-alert>
         <div class="modal-actions">
-          <a-button @click="step = 1">上一步</a-button>
-          <a-button type="primary" status="warning" :loading="creating" @click="submitImport">确认导入</a-button>
+          <a-button @click="step = 1">{{ t('tasks.prev') }}</a-button>
+          <a-button type="primary" status="warning" :loading="creating" @click="submitImport">{{ t('tasks.confirmImportBtn') }}</a-button>
         </div>
       </div>
     </a-modal>
@@ -107,9 +112,12 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
 import PageShell from '@/components/PageShell.vue'
+
+const { t } = useI18n()
 
 interface TaskRow {
   id: string

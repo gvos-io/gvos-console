@@ -1,32 +1,32 @@
 ﻿<template>
   <div class="rec-page">
-    <a-card title="全局录音开关" style="margin-bottom: 16px">
+    <a-card :title="t('recording.globalSwitch')" style="margin-bottom: 16px">
       <a-space size="large">
         <a-switch :model-value="enabled" :loading="toggling" @change="toggle">
-          <template #checked>已开启</template>
-          <template #unchecked>已关闭</template>
+          <template #checked>{{ t('recording.on') }}</template>
+          <template #unchecked>{{ t('recording.off') }}</template>
         </a-switch>
-        <span class="hint">切换立即影响后续通话；已有录音不受影响</span>
+        <span class="hint">{{ t('recording.switchHint') }}</span>
       </a-space>
     </a-card>
 
-    <a-card title="录音回放">
+    <a-card :title="t('recording.playback')">
       <a-form :model="{}" layout="inline" style="margin-bottom: 12px">
-        <a-form-item label="Call ID">
+        <a-form-item :label="t('recording.callId')">
           <a-input v-model="callId" placeholder="输入通话 ID 查询录音轨" style="width: 280px" allow-clear />
         </a-form-item>
-        <a-button type="primary" :loading="searching" @click="search">查询</a-button>
+        <a-button type="primary" :loading="searching" @click="search">{{ t('recording.search') }}</a-button>
       </a-form>
       <div v-if="tracks.length">
         <a-space direction="vertical" fill style="width: 100%">
-          <div v-for="t in tracks" :key="t" class="track">
-            <span class="track-name">{{ t }}</span>
-            <audio :src="recordingUrl(callId, t)" controls preload="none" />
-            <a-button size="small" :href="recordingUrl(callId, t)" :download="`rec-${callId}-${t}`">下载</a-button>
+          <div v-for="tr in tracks" :key="tr" class="track">
+            <span class="track-name">{{ tr }}</span>
+            <audio :src="recordingUrl(callId, tr)" controls preload="none" />
+            <a-button size="small" :href="recordingUrl(callId, tr)" :download="`rec-${callId}-${tr}`">{{ t('common.download') }}</a-button>
           </div>
         </a-space>
       </div>
-      <a-empty v-else-if="searched" description="该通话无录音" />
+      <a-empty v-else-if="searched" :description="t('recording.noRecording')" />
     </a-card>
   </div>
 </template>
@@ -34,9 +34,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, recordingUrl } from '@/api/ops'
 
+const { t } = useI18n()
 const route = useRoute()
 const enabled = ref(false)
 const toggling = ref(false)
@@ -80,31 +82,37 @@ async function search() {
   }
   searching.value = true
   searched.value = false
+  tracks.value = []
   try {
-    const result = await api.recordingTracks(callId.value.trim())
-    tracks.value = result.tracks ?? []
+    const info = await api.recordingTracks(callId.value.trim())
+    tracks.value = info.tracks ?? []
     searched.value = true
   } catch (err) {
     Message.error(errText(err))
-    tracks.value = []
   } finally {
     searching.value = false
   }
 }
 
-onMounted(async () => {
-  await load()
-  if (callId.value.trim()) await search()
-})
+onMounted(load)
 </script>
 
 <style scoped>
-.hint { color: var(--color-text-3); font-size: 12px; }
+.rec-page {
+  max-width: 720px;
+}
+.hint {
+  color: var(--color-text-3);
+  font-size: 12px;
+}
 .track {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
+  flex-wrap: wrap;
 }
-.track-name { min-width: 80px; color: var(--color-text-2); }
+.track-name {
+  font-family: monospace;
+  min-width: 80px;
+}
 </style>

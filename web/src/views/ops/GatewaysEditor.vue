@@ -1,23 +1,23 @@
 ﻿<template>
-  <a-card title="网关整组替换">
+  <a-card :title="t('configDiff.gatewayTitle')">
     <div class="nav">
-      <a-button type="text" @click="router.push('/ops/gateways')">← 返回网关列表</a-button>
+      <a-button type="text" @click="router.push('/ops/gateways')">{{ t('configDiff.backGateways') }}</a-button>
     </div>
     <a-alert type="warning" style="margin-bottom: 12px">
-      <strong>将替换整套网关配置</strong>。提交前请核对 diff。
+      {{ t('gateways.replaceWarning') }}
     </a-alert>
     <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
 
-    <ConfigReplaceDiff :diff="diff" label="网关 Diff" show-added />
+    <ConfigReplaceDiff :diff="diff" :label="t('configDiff.gatewayDiff')" show-added />
 
     <a-form :model="{}" layout="vertical">
-      <a-form-item label="网关集 JSON（数组：id/addr/priority/enabled）">
+      <a-form-item :label="t('configDiff.gatewayJson')">
         <a-textarea v-model="jsonText" :auto-size="{ minRows: 8, maxRows: 20 }" @change="onEdit" />
       </a-form-item>
       <a-space>
-        <a-button @click="computeDiff">计算 Diff</a-button>
+        <a-button @click="computeDiff">{{ t('common.computeDiff') }}</a-button>
         <a-button type="primary" status="danger" :disabled="!diff" :loading="submitting" @click="submit">
-          确认整组替换
+          {{ t('configDiff.replaceWhole') }}
         </a-button>
       </a-space>
     </a-form>
@@ -27,12 +27,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type Gateway } from '@/api/ops'
 import ConfigReplaceDiff from '@/components/ConfigReplaceDiff.vue'
 import { diffKeyedArrays, diffSummary, type ConfigDiffResult } from '@/utils/configDiff'
 
 const KEYS = ['id']
+const { t } = useI18n()
 const router = useRouter()
 const jsonText = ref('[]')
 const original = ref<Gateway[]>([])
@@ -77,22 +79,22 @@ function computeDiff() {
   const parsed = parse()
   if (!parsed) return
   diff.value = diffKeyedArrays(original.value, parsed, KEYS)
-  Message.success('Diff 已更新')
+  Message.success(t('configDiff.diffUpdated'))
 }
 
 function submit() {
   const parsed = parse()
   if (!parsed || !diff.value) return
   Modal.confirm({
-    title: '整组替换网关',
-    content: `${diffSummary(diff.value)}。替换立即生效并影响路由。`,
-    okText: '确认替换',
-    cancelText: '取消',
+    title: t('configDiff.confirmGateway'),
+    content: `${diffSummary(diff.value)}。${t('configDiff.gatewayReplaceBody')}`,
+    okText: t('common.confirmReplace'),
+    cancelText: t('common.cancel'),
     onOk: async () => {
       submitting.value = true
       try {
         await api.putGateways(parsed)
-        Message.success('网关集已替换')
+        Message.success(t('configDiff.gatewayReplaced'))
         router.push('/ops/gateways')
       } catch (err) {
         Message.error(errText(err))

@@ -1,65 +1,65 @@
 ﻿<template>
-  <a-card title="操作员与角色">
+  <a-card :title="t('menu.users')">
     <div class="toolbar">
-      <a-button type="primary" @click="openCreate">新建操作员</a-button>
+      <a-button type="primary" @click="openCreate">{{ t('users.create') }}</a-button>
     </div>
     <a-spin :loading="loading" style="width: 100%; display: block">
       <a-table v-if="users.length" :data="users" :pagination="false" row-key="id" size="medium">
         <template #columns>
-          <a-table-column title="用户名" data-index="username" :width="140" />
-          <a-table-column title="姓名" data-index="display_name" :width="140" />
-          <a-table-column title="角色" :width="200">
+          <a-table-column :title="t('users.username')" data-index="username" :width="140" />
+          <a-table-column :title="t('users.displayName')" data-index="display_name" :width="140" />
+          <a-table-column :title="t('users.roles')" :width="200">
             <template #cell="{ record }">{{ parseRoles(record.roles).join(', ') || '—' }}</template>
           </a-table-column>
-          <a-table-column title="租户" :width="120">
+          <a-table-column :title="t('users.tenant')" :width="120">
             <template #cell="{ record }">{{ record.tenant_id || '—' }}</template>
           </a-table-column>
-          <a-table-column title="状态" :width="90">
+          <a-table-column :title="t('users.status')" :width="90">
             <template #cell="{ record }">
               <a-tag :color="record.status === 'active' ? 'green' : 'gray'">
-                {{ record.status === 'active' ? '启用' : '停用' }}
+                {{ record.status === 'active' ? t('users.enable') : t('users.disable') }}
               </a-tag>
             </template>
           </a-table-column>
-          <a-table-column title="操作" :width="200">
+          <a-table-column :title="t('common.actions')" :width="200">
             <template #cell="{ record }">
               <a-space>
                 <a-button size="mini" type="text" @click="toggleStatus(record)">
-                  {{ record.status === 'active' ? '停用' : '启用' }}
+                  {{ record.status === 'active' ? t('users.disable') : t('users.enable') }}
                 </a-button>
-                <a-button size="mini" type="text" @click="resetPassword(record.id)">重置密码</a-button>
+                <a-button size="mini" type="text" @click="resetPassword(record.id)">{{ t('users.resetPassword') }}</a-button>
               </a-space>
             </template>
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无操作员" />
+      <a-empty v-else :description="t('users.empty')" />
     </a-spin>
 
-    <a-modal v-model:visible="creating" title="新建操作员" @before-ok="create" unmount-on-close>
+    <a-modal v-model:visible="creating" :title="t('users.createTitle')" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
-        <a-form-item label="用户名" required>
+        <a-form-item :label="t('users.username')" required>
           <a-input v-model="form.username" />
         </a-form-item>
-        <a-form-item label="初始密码（≥8 位）" required>
+        <a-form-item :label="t('users.initPassword')" required>
           <a-input-password v-model="form.password" />
         </a-form-item>
-        <a-form-item label="姓名">
+        <a-form-item :label="t('users.displayName')">
           <a-input v-model="form.displayName" />
         </a-form-item>
-        <a-form-item label="角色" required>
-          <a-select v-model="form.roles" multiple placeholder="选择角色">
+        <a-form-item :label="t('users.roles')" required>
+          <a-select v-model="form.roles" multiple :placeholder="t('users.rolesPlaceholder')">
             <a-option v-for="r in roles" :key="r.code" :value="r.code">{{ r.name }}</a-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="租户 ID（留空 = 运营员）">
+        <a-form-item :label="t('users.tenantIdHint')">
           <a-input v-model="form.tenantId" placeholder="非空则仅可登录租户台" allow-clear />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:visible="resetting" title="临时密码（仅展示一次）" :mask-closable="false" @ok="resetting = false">
-      <a-alert type="warning" style="margin-bottom: 12px">请立即转交并要求对方首次登录后修改。</a-alert>
+    <a-modal v-model:visible="resetting" :title="t('users.tempOnceTitle')" :mask-closable="false" @ok="resetting = false">
+      <a-alert type="warning" style="margin-bottom: 12px">{{ t('users.tempOnceBody') }}</a-alert>
       <code class="temp-pw">{{ tempPassword }}</code>
     </a-modal>
   </a-card>
@@ -67,8 +67,11 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
+
+const { t } = useI18n()
 
 interface UserRow {
   id: string
@@ -118,7 +121,7 @@ function openCreate() {
 
 async function create() {
   if (!form.username || form.password.length < 8 || !form.roles.length) {
-    Message.error('用户名、密码（≥8 位）与角色必填')
+    Message.error(t('users.requiredFields'))
     return false
   }
   try {
@@ -129,7 +132,7 @@ async function create() {
       roles: form.roles,
       tenant_id: form.tenantId,
     })
-    Message.success('已创建')
+    Message.success(t('approvals.created'))
     await load()
     return true
   } catch (err) {
@@ -142,7 +145,7 @@ async function toggleStatus(record: UserRow) {
   const next = record.status === 'active' ? 'disabled' : 'active'
   try {
     await http.put(`/users/${record.id}`, { status: next })
-    Message.success(next === 'active' ? '已启用' : '已停用')
+    Message.success(next === 'active' ? t('users.enable') : t('users.disable'))
     await load()
   } catch (err) {
     Message.error(errText(err))

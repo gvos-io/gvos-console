@@ -1,26 +1,26 @@
 <template>
   <PageShell
-    title="审批 / 工单"
+    :title="t('menu.approvals')"
     :loading="loading"
     :error="errorText"
     @clear-error="errorText = ''"
   >
     <a-tabs v-model:active-key="tab" @change="onTabChange">
-      <a-tab-pane key="approvals" title="充值审批">
+      <a-tab-pane key="approvals" :title="t('approvals.topupTab')">
         <div class="toolbar">
           <a-select v-model="status" style="width: 140px" @change="loadApprovals">
             <a-option value="pending">pending</a-option>
             <a-option value="approved">approved</a-option>
             <a-option value="rejected">rejected</a-option>
-            <a-option value="">全部</a-option>
+            <a-option value="">{{ t('approvals.all') }}</a-option>
           </a-select>
-          <a-button type="primary" @click="showCreate = true">发起审批</a-button>
-          <a-button @click="loadApprovals">刷新</a-button>
+          <a-button type="primary" @click="showCreate = true">{{ t('approvals.createApproval') }}</a-button>
+          <a-button @click="loadApprovals">{{ t('common.refresh') }}</a-button>
         </div>
         <a-table :data="approvals" :pagination="false" row-key="id" size="medium">
           <template #columns>
             <a-table-column title="ID" data-index="id" :width="120" />
-            <a-table-column title="账户" data-index="resource_id" :width="100">
+            <a-table-column :title="t('common.account')" data-index="resource_id" :width="100">
               <template #cell="{ record }">
                 <router-link
                   v-if="record.resource_id"
@@ -31,28 +31,28 @@
                 <span v-else>—</span>
               </template>
             </a-table-column>
-            <a-table-column title="状态" data-index="status" :width="100">
+            <a-table-column :title="t('common.status')" data-index="status" :width="100">
               <template #cell="{ record }">
                 <a-tag :color="approvalColor(String(record.status))">{{ record.status }}</a-tag>
               </template>
             </a-table-column>
-            <a-table-column title="Payload">
+            <a-table-column :title="t('approvals.payload')">
               <template #cell="{ record }">{{ JSON.stringify(record.payload) }}</template>
             </a-table-column>
-            <a-table-column title="操作" :width="160">
+            <a-table-column :title="t('common.actions')" :width="160">
               <template #cell="{ record }">
                 <a-space v-if="record.status === 'pending'">
-                  <a-button size="mini" type="text" @click="decide(String(record.id), 'approved')">通过</a-button>
-                  <a-button size="mini" type="text" status="danger" @click="decide(String(record.id), 'rejected')">驳回</a-button>
+                  <a-button size="mini" type="text" @click="decide(String(record.id), 'approved')">{{ t('approvals.approve') }}</a-button>
+                  <a-button size="mini" type="text" status="danger" @click="decide(String(record.id), 'rejected')">{{ t('approvals.reject') }}</a-button>
                 </a-space>
               </template>
             </a-table-column>
           </template>
         </a-table>
       </a-tab-pane>
-      <a-tab-pane key="tickets" title="工单">
+      <a-tab-pane key="tickets" :title="t('approvals.ticketsTab')">
         <div class="toolbar">
-          <a-select v-model="ticketStatus" style="width: 140px" allow-clear placeholder="状态" @change="loadTickets">
+          <a-select v-model="ticketStatus" style="width: 140px" allow-clear :placeholder="t('common.status')" @change="loadTickets">
             <a-option value="open">open</a-option>
             <a-option value="in_progress">in_progress</a-option>
             <a-option value="done">done</a-option>
@@ -62,22 +62,22 @@
             v-model="ticketAccountFilter"
             style="width: 160px"
             allow-clear
-            placeholder="账户 ID"
+            :placeholder="t('approvals.accountId')"
             @press-enter="loadTickets"
             @clear="loadTickets"
           />
-          <a-button type="primary" @click="showTicket = true">新建工单</a-button>
-          <a-button @click="loadTickets">刷新</a-button>
+          <a-button type="primary" @click="showTicket = true">{{ t('approvals.createTicket') }}</a-button>
+          <a-button @click="loadTickets">{{ t('common.refresh') }}</a-button>
         </div>
         <a-table :data="tickets" :pagination="false" row-key="id" size="medium">
           <template #columns>
-            <a-table-column title="标题" data-index="title" />
+            <a-table-column :title="t('common.title')" data-index="title" />
             <a-table-column title="状态" data-index="status" :width="120">
               <template #cell="{ record }">
                 <a-tag :color="ticketColor(String(record.status))">{{ record.status }}</a-tag>
               </template>
             </a-table-column>
-            <a-table-column title="账户" data-index="account_id" :width="120">
+            <a-table-column :title="t('common.account')" data-index="account_id" :width="120">
               <template #cell="{ record }">
                 <router-link
                   v-if="record.account_id"
@@ -88,10 +88,10 @@
                 <span v-else>—</span>
               </template>
             </a-table-column>
-            <a-table-column title="更新" :width="160">
+            <a-table-column :title="t('common.updated')" :width="160">
               <template #cell="{ record }">{{ fmtTime(record.updated_at) }}</template>
             </a-table-column>
-            <a-table-column title="流转" :width="280">
+            <a-table-column :title="t('approvals.transition')" :width="280">
               <template #cell="{ record }">
                 <a-space wrap>
                   <a-button
@@ -112,29 +112,29 @@
       </a-tab-pane>
     </a-tabs>
 
-    <a-modal v-model:visible="showCreate" title="发起充值审批" @before-ok="createApproval" unmount-on-close>
+    <a-modal v-model:visible="showCreate" :title="t('approvals.createTopupTitle')" @before-ok="createApproval" unmount-on-close>
       <a-form :model="form" layout="vertical">
-        <a-form-item label="账户 ID" required>
+        <a-form-item :label="t('approvals.accountId')" required>
           <a-input v-model="form.account_id" />
         </a-form-item>
-        <a-form-item label="金额 (±)" required>
+        <a-form-item :label="t('approvals.delta')" required>
           <a-input-number v-model="form.delta" :step="1" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="原因">
+        <a-form-item :label="t('approvals.reason')">
           <a-input v-model="form.reason" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:visible="showTicket" title="新建工单" @before-ok="createTicket" unmount-on-close>
+    <a-modal v-model:visible="showTicket" :title="t('approvals.createTicketTitle')" @before-ok="createTicket" unmount-on-close>
       <a-form :model="ticket" layout="vertical">
-        <a-form-item label="标题" required>
+        <a-form-item :label="t('common.title')" required>
           <a-input v-model="ticket.title" />
         </a-form-item>
-        <a-form-item label="内容">
+        <a-form-item :label="t('approvals.ticketBody')">
           <a-textarea v-model="ticket.body" />
         </a-form-item>
-        <a-form-item label="关联账户">
+        <a-form-item :label="t('approvals.linkedAccount')">
           <a-input v-model="ticket.account_id" />
         </a-form-item>
       </a-form>
@@ -145,6 +145,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
 import PageShell from '@/components/PageShell.vue'
@@ -157,6 +158,7 @@ const TICKET_TRANSITIONS: Record<string, string[]> = {
   closed: ['open'],
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const tab = ref(String(route.query.tab || 'approvals'))
@@ -177,11 +179,11 @@ function nextTicketStatuses(cur: string): string[] {
 }
 
 function ticketActionLabel(from: string, to: string): string {
-  if (from === 'closed' && to === 'open') return '重新打开'
-  if (to === 'in_progress') return '开始处理'
-  if (to === 'done') return '标记完成'
-  if (to === 'closed') return '关闭'
-  if (to === 'open') return '退回 open'
+  if (from === 'closed' && to === 'open') return t('approvals.reopen')
+  if (to === 'in_progress') return t('approvals.start')
+  if (to === 'done') return t('approvals.markDone')
+  if (to === 'closed') return t('approvals.close')
+  if (to === 'open') return t('approvals.backOpen')
   return to
 }
 
@@ -237,12 +239,12 @@ async function loadTickets() {
 
 async function createApproval() {
   if (!form.account_id || !form.delta) {
-    Message.error('账户与金额必填')
+    Message.error(t('approvals.needAccountDelta'))
     return false
   }
   try {
     await http.post('/ops/approvals', { kind: 'topup', ...form })
-    Message.success('已提交')
+    Message.success(t('approvals.submitted'))
     await loadApprovals()
     return true
   } catch (err) {
@@ -263,12 +265,12 @@ async function decide(id: string, decision: string) {
 
 async function createTicket() {
   if (!ticket.title.trim()) {
-    Message.error('标题必填')
+    Message.error(t('approvals.needTitle'))
     return false
   }
   try {
     await http.post('/ops/tickets', { ...ticket })
-    Message.success('已创建')
+    Message.success(t('approvals.created'))
     await loadTickets()
     return true
   } catch (err) {
@@ -280,7 +282,7 @@ async function createTicket() {
 async function setTicketStatus(id: string, next: string) {
   try {
     await http.put(`/ops/tickets/${id}`, { status: next })
-    Message.success(`已更新为 ${next}`)
+    Message.success(t('approvals.updatedTo', { status: next }))
     await loadTickets()
   } catch (err) {
     Message.error(errText(err))

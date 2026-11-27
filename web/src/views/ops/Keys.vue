@@ -1,32 +1,32 @@
 ﻿<template>
   <div>
     <PageShell
-      title="API Key 管理"
+      :title="t('menu.keys')"
       :loading="loading"
       :empty="!loading && !keys.length"
-      empty-text="暂无 API Key"
+      :empty-text="t('keys.empty')"
       :error="errorText"
       @clear-error="errorText = ''"
     >
       <template #toolbar>
-        <span class="hint">明文 key 仅创建时展示一次</span>
+        <span class="hint">{{ t('keys.onceWarning') }}</span>
       </template>
       <template #extra>
-        <a-button type="primary" @click="creating = true">创建 Key</a-button>
-        <a-button @click="load">刷新</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('keys.create') }}</a-button>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
       </template>
 
       <a-table v-if="keys.length" :data="keys" :pagination="false" row-key="prefix" size="medium">
         <template #columns>
-          <a-table-column title="前缀" data-index="prefix" :width="160" />
-          <a-table-column title="角色" data-index="role" :width="140" />
-          <a-table-column title="租户" :width="160">
+          <a-table-column :title="t('keys.prefix')" data-index="prefix" :width="160" />
+          <a-table-column :title="t('keys.role')" data-index="role" :width="140" />
+          <a-table-column :title="t('keys.tenant')" :width="160">
             <template #cell="{ record }">{{ record.tenant_id || '—' }}</template>
           </a-table-column>
-          <a-table-column title="操作" :width="100">
+          <a-table-column :title="t('common.actions')" :width="100">
             <template #cell="{ record }">
-              <a-popconfirm content="吊销后使用该 key 的调用立即 401。确认吊销？" type="warning" @ok="revoke(record.prefix)">
-                <a-button size="mini" status="danger" type="text">吊销</a-button>
+              <a-popconfirm :content="t('keys.revokeConfirm')" type="warning" @ok="revoke(record.prefix)">
+                <a-button size="mini" status="danger" type="text">{{ t('keys.revoke') }}</a-button>
               </a-popconfirm>
             </template>
           </a-table-column>
@@ -34,9 +34,9 @@
       </a-table>
     </PageShell>
 
-    <a-modal v-model:visible="creating" title="创建 API Key" @before-ok="create" unmount-on-close>
+    <a-modal v-model:visible="creating" :title="t('keys.createTitle')" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
-        <a-form-item label="角色" required>
+        <a-form-item :label="t('keys.role')" required>
           <a-select v-model="form.role">
             <a-option value="admin">admin（管理面全权）</a-option>
             <a-option value="operator">operator（管理面操作）</a-option>
@@ -44,17 +44,17 @@
             <a-option value="agent">agent（代理）</a-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="租户 ID（tenant/agent 角色建议填写）">
-          <a-input v-model="form.tenantId" placeholder="可留空（继承创建者）" allow-clear />
+        <a-form-item :label="t('keys.tenantIdHint')">
+          <a-input v-model="form.tenantId" :placeholder="t('keys.tenantIdPlaceholder')" allow-clear />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:visible="showOnce" title="Key 已创建 — 请立即复制" :mask-closable="false" @ok="showOnce = false">
-      <a-alert type="warning" style="margin-bottom: 12px">明文仅展示这一次，关闭后无法找回。</a-alert>
+    <a-modal v-model:visible="showOnce" :title="t('keys.onceTitle')" :mask-closable="false" @ok="showOnce = false">
+      <a-alert type="warning" style="margin-bottom: 12px">{{ t('keys.onceBody') }}</a-alert>
       <div class="key-box">
         <code>{{ plaintext }}</code>
-        <a-button size="small" @click="copy">复制</a-button>
+        <a-button size="small" @click="copy">{{ t('common.copy') }}</a-button>
       </div>
     </a-modal>
   </div>
@@ -62,9 +62,12 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
 import PageShell from '@/components/PageShell.vue'
+
+const { t } = useI18n()
 
 const keys = ref<{ prefix: string; role: string; tenant_id?: string }[]>([])
 const loading = ref(false)
@@ -104,16 +107,16 @@ async function create() {
 async function copy() {
   try {
     await navigator.clipboard.writeText(plaintext.value)
-    Message.success('已复制到剪贴板')
+    Message.success(t('keys.copied'))
   } catch {
-    Message.warning('复制失败，请手动选择复制')
+    Message.warning(t('keys.copyFail'))
   }
 }
 
 async function revoke(prefix: string) {
   try {
     await api.revokeKey(prefix)
-    Message.success('已吊销')
+    Message.success(t('keys.revoked'))
     await load()
   } catch (err) {
     Message.error(errText(err))

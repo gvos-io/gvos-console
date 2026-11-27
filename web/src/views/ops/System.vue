@@ -1,50 +1,50 @@
 ﻿<template>
   <div>
-    <PageShell title="系统信息" :loading="loading" :error="errorText" @clear-error="errorText = ''">
+    <PageShell :title="t('menu.system')" :loading="loading" :error="errorText" @clear-error="errorText = ''">
       <template #extra>
-        <a-button @click="load">刷新</a-button>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
       </template>
 
       <a-descriptions :column="1" bordered size="large" style="margin-bottom: 24px">
-        <a-descriptions-item label="console 版本">{{ info.console_version || '—' }}</a-descriptions-item>
-        <a-descriptions-item label="core 地址">{{ info.core_base_url || '—' }}</a-descriptions-item>
-        <a-descriptions-item label="core 健康">
+        <a-descriptions-item :label="t('system.consoleVersion')">{{ info.console_version || '—' }}</a-descriptions-item>
+        <a-descriptions-item :label="t('system.coreUrl')">{{ info.core_base_url || '—' }}</a-descriptions-item>
+        <a-descriptions-item :label="t('system.coreHealth')">
           <a-tag :color="info.core_health === 'ok' ? 'green' : 'red'">
-            {{ info.core_health === 'ok' ? '正常' : '不可达' }}
+            {{ info.core_health === 'ok' ? t('system.healthy') : t('system.unreachable') }}
           </a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="OIDC / SSO">
+        <a-descriptions-item :label="t('system.oidc')">
           <a-tag :color="oidc.enabled ? 'arcoblue' : 'gray'">
-            {{ oidc.enabled ? `已配置：${oidc.issuer}` : '未启用（密码登录）' }}
+            {{ oidc.enabled ? t('system.oidcOn', { issuer: oidc.issuer }) : t('system.oidcOff') }}
           </a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="会话后端">
+        <a-descriptions-item :label="t('system.sessionBackend')">
           <a-tag :color="info.session_backend === 'redis' ? 'green' : 'orangered'">
             {{ info.session_backend || 'memory' }}
           </a-tag>
           <span v-if="info.redis_configured === 'true'" class="hint">
-            （REDIS_URL 已配置）
+            {{ t('system.redisConfigured') }}
           </span>
         </a-descriptions-item>
       </a-descriptions>
 
-      <h4 class="section">白标外观</h4>
+      <h4 class="section">{{ t('system.brandSection') }}</h4>
       <a-form :model="brandForm" layout="vertical" style="max-width: 480px">
-        <a-form-item label="品牌名">
+        <a-form-item :label="t('system.brandName')">
           <a-input v-model="brandForm.name" placeholder="gvos" />
         </a-form-item>
-        <a-form-item label="主题色">
+        <a-form-item :label="t('system.brandColor')">
           <a-input v-model="brandForm.color" placeholder="#0f6e56" allow-clear />
         </a-form-item>
-        <a-form-item label="Logo URL">
+        <a-form-item :label="t('system.brandLogo')">
           <a-input v-model="brandForm.logo" placeholder="https://cdn.example.com/logo.svg" allow-clear />
         </a-form-item>
-        <a-form-item label="域名提示">
+        <a-form-item :label="t('system.brandDomain')">
           <a-input v-model="brandForm.domain" placeholder="console.example.com" allow-clear />
         </a-form-item>
         <a-space>
-          <a-button type="primary" @click="saveBrand">保存到本机</a-button>
-          <a-button @click="resetBrand">恢复默认</a-button>
+          <a-button type="primary" @click="saveBrand">{{ t('system.saveLocal') }}</a-button>
+          <a-button @click="resetBrand">{{ t('system.resetDefault') }}</a-button>
         </a-space>
       </a-form>
     </PageShell>
@@ -53,11 +53,14 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
 import http from '@/api/client'
 import PageShell from '@/components/PageShell.vue'
 import { brand, persistBrand } from '@/config/brand'
+
+const { t } = useI18n()
 
 const info = ref<Record<string, string>>({})
 const oidc = ref<{ enabled?: boolean; issuer?: string }>({})
@@ -87,7 +90,7 @@ async function load() {
 
 function saveBrand() {
   persistBrand({ ...brandForm })
-  Message.success('已保存（刷新侧栏品牌名即时生效）')
+  Message.success(t('system.brandSaved'))
   window.location.reload()
 }
 

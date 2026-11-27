@@ -1,43 +1,43 @@
 ﻿<template>
-  <a-card title="实时看板">
+  <a-card :title="t('menu.realtime')">
     <template #extra>
-      <a-tag :color="connected ? 'green' : 'gray'">{{ connected ? '已连接' : '未连接' }}</a-tag>
+      <a-tag :color="connected ? 'green' : 'gray'">{{ connected ? t('realtime.connected') : t('realtime.disconnected') }}</a-tag>
       <a-switch v-model="live" size="small" style="margin-left: 12px" />
     </template>
 
     <!-- Live stats cards from the SSE stats snapshots. -->
     <a-grid :cols="4" :col-gap="16" :row-gap="16" style="margin-bottom: 16px">
       <a-grid-item>
-        <a-card title="当前通话">
+        <a-card :title="t('dashboard.liveCalls')">
           <div class="stat">{{ stats.live_calls ?? '—' }}</div>
         </a-card>
       </a-grid-item>
       <a-grid-item>
-        <a-card title="话单数">
+        <a-card :title="t('dashboard.cdrCount')">
           <div class="stat">{{ stats.cdrs ?? '—' }}</div>
         </a-card>
       </a-grid-item>
       <a-grid-item>
-        <a-card title="运行模式">
+        <a-card :title="t('dashboard.mode')">
           <div class="stat small">{{ stats.mode ?? '—' }}</div>
         </a-card>
       </a-grid-item>
       <a-grid-item>
-        <a-card title="事件流">
+        <a-card :title="t('realtime.eventStream')">
           <div class="stat">{{ eventCount }}</div>
         </a-card>
       </a-grid-item>
     </a-grid>
 
     <!-- Event feed: cdr / risk / admin_changed / alertmanager. -->
-    <a-card title="事件流（NATS 只读订阅；未配置 NATS 时为 stats 快照模式）">
+    <a-card :title="t('realtime.eventStreamHint')">
       <div class="feed">
         <div v-for="ev in feed" :key="ev.key" class="feed-row">
           <a-tag :color="kindColor(ev.kind)" size="small">{{ ev.kind }}</a-tag>
           <span class="time">{{ ev.time }}</span>
           <code class="payload">{{ ev.text }}</code>
         </div>
-        <a-empty v-if="!feed.length" description="等待事件…" />
+        <a-empty v-if="!feed.length" :description="t('realtime.waiting')" />
       </div>
     </a-card>
   </a-card>
@@ -45,7 +45,10 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSession } from '@/store/session'
+
+const { t } = useI18n()
 
 interface RtEvent {
   kind: string

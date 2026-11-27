@@ -1,14 +1,14 @@
 ﻿<template>
-  <a-card title="费率编辑（整组替换）">
+  <a-card :title="t('configDiff.ratesTitle')">
     <div class="nav">
-      <a-button type="text" @click="router.push('/ops/rates')">← 返回费率表</a-button>
+      <a-button type="text" @click="router.push('/ops/rates')">{{ t('configDiff.backRates') }}</a-button>
     </div>
     <a-alert type="warning" style="margin-bottom: 12px">
       {{ t('rates.replaceWarning') }}
     </a-alert>
     <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
 
-    <ConfigReplaceDiff :diff="diff" label="费率 Diff" />
+    <ConfigReplaceDiff :diff="diff" :label="t('configDiff.ratesDiff')" />
 
     <a-form :model="{}" layout="vertical">
       <a-form-item :label="t('rates.jsonPlaceholder')">
@@ -21,7 +21,7 @@
       </a-form-item>
       <a-space>
         <a-button @click="format">{{ t('rates.validate') }}</a-button>
-        <a-button @click="computeDiff">计算 Diff</a-button>
+        <a-button @click="computeDiff">{{ t('common.computeDiff') }}</a-button>
         <a-button type="primary" status="danger" :disabled="!diff" :loading="submitting" @click="submit">
           {{ t('rates.submit') }}
         </a-button>
@@ -99,7 +99,7 @@ function computeDiff() {
   const parsed = parse()
   if (!parsed) return
   diff.value = diffKeyedArrays(original.value, parsed, KEYS)
-  Message.success('Diff 已更新')
+  Message.success(t('configDiff.diffUpdated'))
 }
 
 function submit() {
@@ -107,14 +107,14 @@ function submit() {
   if (!parsed || !diff.value) return
   Modal.confirm({
     title: t('rates.confirmReplace'),
-    content: `${diffSummary(diff.value)}。将用 ${parsed.length} 条费率替换现有全部费率，立即生效。`,
-    okText: '确认替换',
+    content: `${diffSummary(diff.value)}。${t('rates.replaceConfirmBody', { n: parsed.length })}`,
+    okText: t('common.confirmReplace'),
     cancelText: t('common.cancel'),
     onOk: async () => {
       submitting.value = true
       try {
         await api.putRates(parsed)
-        Message.success('费率已更新')
+        Message.success(t('configDiff.ratesUpdated'))
         await load()
         router.push('/ops/rates')
       } catch (err) {

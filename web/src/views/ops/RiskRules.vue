@@ -1,8 +1,8 @@
 ﻿<template>
-  <a-card title="风控规则">
+  <a-card :title="t('menu.riskRules')">
     <div class="toolbar">
-      <a-button type="primary" status="danger" @click="openEdit">编辑规则集（整组替换）</a-button>
-      <span class="hint">替换前需核对 Diff 并二次确认；审计记录摘要</span>
+      <a-button type="primary" status="danger" @click="openEdit">{{ t('risk.editRules') }}</a-button>
+      <span class="hint">{{ t('configDiff.replaceHint') }}</span>
     </div>
     <a-spin :loading="loading" style="width: 100%; display: block">
       <a-table v-if="rules.length" :data="rules" :pagination="false" row-key="index" size="medium">
@@ -10,36 +10,37 @@
           <a-table-column title="#" :width="60">
             <template #cell="{ rowIndex }">{{ rowIndex + 1 }}</template>
           </a-table-column>
-          <a-table-column title="规则 JSON">
+          <a-table-column :title="t('risk.rulesJson')">
             <template #cell="{ record }">
               <code class="rule-json">{{ JSON.stringify(record) }}</code>
             </template>
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无风控规则（默认无限制）" />
+      <a-empty v-else :description="t('configDiff.emptyRules')" />
     </a-spin>
 
     <a-modal
       v-model:visible="editing"
-      title="风控规则整组替换"
+      :title="t('configDiff.riskReplaceTitle')"
       :width="720"
       :ok-button-props="{ disabled: !diff, status: 'danger' }"
-      ok-text="确认替换"
+      :ok-text="t('common.confirmReplace')"
       @before-ok="submit"
       unmount-on-close
     >
-      <a-alert type="warning" style="margin-bottom: 12px">整组替换，立即生效。请先计算 Diff。</a-alert>
+      <a-alert type="warning" style="margin-bottom: 12px">{{ t('configDiff.computeFirst') }}</a-alert>
       <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
-      <ConfigReplaceDiff :diff="diff" label="规则 Diff" show-added />
+      <ConfigReplaceDiff :diff="diff" :label="t('configDiff.rulesDiff')" show-added />
       <a-textarea v-model="jsonText" :auto-size="{ minRows: 8, maxRows: 18 }" @change="onEdit" />
-      <a-button style="margin-top: 8px" @click="computeDiff">计算 Diff</a-button>
+      <a-button style="margin-top: 8px" @click="computeDiff">{{ t('common.computeDiff') }}</a-button>
     </a-modal>
   </a-card>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
 import ConfigReplaceDiff from '@/components/ConfigReplaceDiff.vue'
@@ -47,6 +48,8 @@ import { diffKeyedArrays, type ConfigDiffResult } from '@/utils/configDiff'
 
 /** Prefer name/id; fall back to JSON fingerprint via empty key list. */
 const KEYS = ['id', 'name', 'rule_id']
+
+const { t } = useI18n()
 
 const rules = ref<Record<string, unknown>[]>([])
 const loading = ref(false)
@@ -96,18 +99,18 @@ function computeDiff() {
   const parsed = parse()
   if (!parsed) return
   diff.value = diffKeyedArrays(rules.value, parsed, KEYS)
-  Message.success('Diff 已更新')
+  Message.success(t('configDiff.diffUpdated'))
 }
 
 async function submit() {
   const parsed = parse()
   if (!parsed || !diff.value) {
-    Message.warning('请先计算 Diff')
+    Message.warning(t('configDiff.needDiff'))
     return false
   }
   try {
     await api.putRiskRules(parsed)
-    Message.success('规则已替换')
+    Message.success(t('configDiff.rulesReplaced'))
     await load()
     return true
   } catch (err) {

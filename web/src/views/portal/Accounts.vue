@@ -1,24 +1,27 @@
 <template>
-  <a-card title="子账户">
+  <a-card :title="t('menu.pAccounts')">
     <a-spin :loading="loading" style="width: 100%; display: block">
       <a-table v-if="rows.length" :data="rows" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column title="ID" data-index="id" :width="100" />
-          <a-table-column title="名称" data-index="name" />
-          <a-table-column title="余额/信用" :width="120">
+          <a-table-column :title="t('common.name')" data-index="name" />
+          <a-table-column :title="t('accounts.credit')" :width="120">
             <template #cell="{ record }">{{ record.credit ?? '—' }}</template>
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else description="暂无子账户" />
+      <a-empty v-else :description="t('common.empty')" />
     </a-spin>
   </a-card>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { portal, errText } from '@/api/portal'
+
+const { t } = useI18n()
 
 const rows = ref<Record<string, unknown>[]>([])
 const loading = ref(false)

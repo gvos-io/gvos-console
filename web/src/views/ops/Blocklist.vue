@@ -1,28 +1,28 @@
 ﻿<template>
   <div>
     <PageShell
-      title="黑名单"
+      :title="t('menu.blocklist')"
       :loading="loading"
       :empty="!loading && !entries.length"
-      empty-text="黑名单为空"
+      :empty-text="t('blocklist.empty')"
       :error="errorText"
       @clear-error="errorText = ''"
     >
       <template #extra>
-        <a-button type="primary" @click="creating = true">新增</a-button>
-        <a-button @click="load">刷新</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('common.create') }}</a-button>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
       </template>
 
       <a-table v-if="entries.length" :data="entries" :pagination="false" row-key="id" size="medium">
         <template #columns>
-          <a-table-column title="ID（scope:pattern）" data-index="id" :width="200" />
-          <a-table-column title="类型" data-index="kind" :width="100" />
-          <a-table-column title="范围" data-index="scope" :width="100" />
-          <a-table-column title="模式" data-index="pattern" />
-          <a-table-column title="操作" :width="90">
+          <a-table-column :title="t('blocklist.idColumn')" data-index="id" :width="200" />
+          <a-table-column :title="t('blocklist.kind')" data-index="kind" :width="100" />
+          <a-table-column :title="t('blocklist.scope')" data-index="scope" :width="100" />
+          <a-table-column :title="t('blocklist.pattern')" data-index="pattern" />
+          <a-table-column :title="t('common.actions')" :width="90">
             <template #cell="{ record }">
-              <a-popconfirm content="确认删除该条目？" type="warning" @ok="del(record.id)">
-                <a-button size="mini" status="danger" type="text">删除</a-button>
+              <a-popconfirm :content="t('blocklist.deleteConfirm')" type="warning" @ok="del(record.id)">
+                <a-button size="mini" status="danger" type="text">{{ t('common.delete') }}</a-button>
               </a-popconfirm>
             </template>
           </a-table-column>
@@ -30,22 +30,22 @@
       </a-table>
     </PageShell>
 
-    <a-modal v-model:visible="creating" title="新增黑名单" @before-ok="create" unmount-on-close>
+    <a-modal v-model:visible="creating" :title="t('blocklist.createTitle')" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
-        <a-form-item label="类型" required>
+        <a-form-item :label="t('blocklist.kind')" required>
           <a-radio-group v-model="form.kind">
             <a-radio value="black">black（黑名单）</a-radio>
             <a-radio value="white">white（白名单）</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="范围" required>
+        <a-form-item :label="t('blocklist.scope')" required>
           <a-select v-model="form.scope">
-            <a-option value="src">src（主叫）</a-option>
-            <a-option value="dest">dest（被叫）</a-option>
+            <a-option value="src">{{ t('blocklist.src') }}</a-option>
+            <a-option value="dest">{{ t('blocklist.dest') }}</a-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="模式（号码/前缀）" required>
-          <a-input v-model="form.pattern" placeholder="如 86139 或 00852" />
+        <a-form-item :label="t('blocklist.patternLabel')" required>
+          <a-input v-model="form.pattern" :placeholder="t('blocklist.patternPlaceholder')" />
         </a-form-item>
       </a-form>
     </a-modal>
@@ -54,9 +54,12 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText, type BlocklistEntry } from '@/api/ops'
 import PageShell from '@/components/PageShell.vue'
+
+const { t } = useI18n()
 
 const entries = ref<BlocklistEntry[]>([])
 const loading = ref(false)
@@ -80,12 +83,12 @@ async function load() {
 
 async function create() {
   if (!form.pattern.trim()) {
-    Message.error('模式不能为空')
+    Message.error(t('blocklist.patternRequired'))
     return false
   }
   try {
     await api.addBlocklist({ kind: form.kind, scope: form.scope, pattern: form.pattern.trim() })
-    Message.success('已添加')
+    Message.success(t('common.added'))
     await load()
     return true
   } catch (err) {
@@ -97,7 +100,7 @@ async function create() {
 async function del(id: string) {
   try {
     await api.deleteBlocklist(id)
-    Message.success('已删除')
+    Message.success(t('common.deleted'))
     await load()
   } catch (err) {
     Message.error(errText(err))

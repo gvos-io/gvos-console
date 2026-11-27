@@ -53,7 +53,7 @@
           <a-menu-item v-if="can('ops.system.read')" key="/ops/keys">{{ t('menu.keys') }}</a-menu-item>
           <a-menu-item v-if="can('ops.users.admin')" key="/ops/users">{{ t('menu.users') }}</a-menu-item>
           <a-menu-item v-if="can('ops.system.read')" key="/ops/system">{{ t('menu.system') }}</a-menu-item>
-          <a-menu-item v-if="can('ops.accounts.topup')" key="/ops/approvals">审批 / 工单</a-menu-item>
+          <a-menu-item v-if="can('ops.accounts.topup')" key="/ops/approvals">{{ t('menu.approvals') }}</a-menu-item>
           <a-menu-item v-if="can('ops.audit.read')" key="/ops/audit">{{ t('menu.audit') }}</a-menu-item>
         </a-sub-menu>
       </a-menu>
