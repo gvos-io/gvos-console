@@ -26,7 +26,7 @@ const routes: RouteRecordRaw[] = [
         path: 'accounts',
         name: 'ops-accounts',
         component: () => import('@/views/ops/Accounts.vue'),
-        meta: { permission: 'ops.accounts.read', title: '客户与账户' },
+        meta: { permission: 'ops.accounts.read', title: '账户' },
       },
       {
         path: 'accounts/:id',
@@ -59,6 +59,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'ops.gateways.write', title: '网关编辑' },
       },
       {
+        path: 'dids',
+        name: 'ops-dids',
+        component: () => import('@/views/ops/Dids.vue'),
+        meta: { permission: 'ops.dids.read', title: 'DID' },
+      },
+      {
         path: 'cdrs',
         name: 'ops-cdrs',
         component: () => import('@/views/ops/Cdrs.vue'),
@@ -70,23 +76,49 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ops/Recording.vue'),
         meta: { permission: 'ops.recording.read', title: '录音' },
       },
+      // Legacy flat paths → risk hub tabs.
+      { path: 'risk-rules', redirect: '/ops/risk/rules' },
+      { path: 'blocklist', redirect: '/ops/risk/blocklist' },
+      { path: 'ipallow', redirect: '/ops/risk/ipallow' },
       {
-        path: 'risk-rules',
-        name: 'ops-risk',
-        component: () => import('@/views/ops/RiskRules.vue'),
-        meta: { permission: 'ops.risk.read', title: '风控规则' },
-      },
-      {
-        path: 'blocklist',
-        name: 'ops-blocklist',
-        component: () => import('@/views/ops/Blocklist.vue'),
-        meta: { permission: 'ops.blocklist.read', title: '黑名单' },
-      },
-      {
-        path: 'ipallow',
-        name: 'ops-ipallow',
-        component: () => import('@/views/ops/IpAllow.vue'),
-        meta: { permission: 'ops.ipallow.read', title: 'IP 准入' },
+        path: 'risk',
+        component: () => import('@/views/ops/RiskHub.vue'),
+        redirect: () => {
+          // Prefer first tab the current user can open (guard runs after redirect).
+          const raw = localStorage.getItem('gvos_console_user')
+          let perms: string[] = []
+          try {
+            perms = (JSON.parse(raw || '{}') as { perms?: string[] }).perms ?? []
+          } catch {
+            /* ignore */
+          }
+          const has = (p: string) => perms.includes('*') || perms.includes(p)
+          if (has('ops.risk.read')) return '/ops/risk/rules'
+          if (has('ops.blocklist.read')) return '/ops/risk/blocklist'
+          if (has('ops.ipallow.read')) return '/ops/risk/ipallow'
+          return '/ops/risk/rules'
+        },
+        meta: { title: '风控与准入' },
+        children: [
+          {
+            path: 'rules',
+            name: 'ops-risk',
+            component: () => import('@/views/ops/RiskRules.vue'),
+            meta: { permission: 'ops.risk.read', title: '风控规则' },
+          },
+          {
+            path: 'blocklist',
+            name: 'ops-blocklist',
+            component: () => import('@/views/ops/Blocklist.vue'),
+            meta: { permission: 'ops.blocklist.read', title: '黑名单' },
+          },
+          {
+            path: 'ipallow',
+            name: 'ops-ipallow',
+            component: () => import('@/views/ops/IpAllow.vue'),
+            meta: { permission: 'ops.ipallow.read', title: 'IP 准入' },
+          },
+        ],
       },
       {
         path: 'registrations',
@@ -111,6 +143,12 @@ const routes: RouteRecordRaw[] = [
         name: 'ops-axb',
         component: () => import('@/views/ops/Axb.vue'),
         meta: { permission: 'ops.axb.read', title: 'AXB 隐私号' },
+      },
+      {
+        path: 'teardown',
+        name: 'ops-teardown',
+        component: () => import('@/views/ops/Teardown.vue'),
+        meta: { permission: 'ops.teardown.write', title: '强制拆线' },
       },
       {
         path: 'tasks',
@@ -184,6 +222,18 @@ const routes: RouteRecordRaw[] = [
         name: 'portal-webhooks',
         component: () => import('@/views/portal/Webhooks.vue'),
         meta: { permission: 'portal.webhooks.read', title: 'Webhook' },
+      },
+      {
+        path: 'usage',
+        name: 'portal-usage',
+        component: () => import('@/views/portal/Usage.vue'),
+        meta: { permission: 'portal.packages.read', title: '套餐用量' },
+      },
+      {
+        path: 'settings',
+        name: 'portal-settings',
+        component: () => import('@/views/portal/Settings.vue'),
+        meta: { permission: 'portal.dashboard.read', title: '个人设置' },
       },
     ],
   },

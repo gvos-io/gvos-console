@@ -1,5 +1,5 @@
-<template>
-  <a-card title="操作员与角色（FR-SYS-002）">
+﻿<template>
+  <a-card title="操作员与角色">
     <div class="toolbar">
       <a-button type="primary" @click="openCreate">新建操作员</a-button>
     </div>

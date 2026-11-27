@@ -6,7 +6,9 @@
         <a-menu-item v-if="can('portal.dashboard.read')" key="/portal/dashboard">{{ t('menu.pOverview') }}</a-menu-item>
         <a-menu-item v-if="can('portal.accounts.read')" key="/portal/accounts">{{ t('menu.pAccounts') }}</a-menu-item>
         <a-menu-item v-if="can('portal.cdr.read')" key="/portal/cdrs">{{ t('menu.pCdrs') }}</a-menu-item>
+        <a-menu-item v-if="can('portal.packages.read')" key="/portal/usage">{{ t('menu.pUsage') }}</a-menu-item>
         <a-menu-item v-if="can('portal.webhooks.read')" key="/portal/webhooks">{{ t('menu.pWebhooks') }}</a-menu-item>
+        <a-menu-item v-if="can('portal.dashboard.read')" key="/portal/settings">{{ t('menu.pSettings') }}</a-menu-item>
       </a-menu>
     </a-layout-sider>
     <a-layout>

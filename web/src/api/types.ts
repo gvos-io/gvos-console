@@ -39,6 +39,8 @@ export type PermissionCode =
   | 'ops.rates.write'
   | 'ops.gateways.read'
   | 'ops.gateways.write'
+  | 'ops.dids.read'
+  | 'ops.dids.write'
   | 'ops.cdr.read'
   | 'ops.recording.read'
   | 'ops.recording.write'

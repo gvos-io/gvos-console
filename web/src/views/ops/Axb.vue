@@ -1,5 +1,5 @@
-<template>
-  <a-card title="AXB 隐私号绑定（FR-AXB-001）">
+﻿<template>
+  <a-card title="AXB 隐私号绑定">
     <div class="toolbar">
       <a-button type="primary" @click="creating = true">新建绑定</a-button>
     </div>

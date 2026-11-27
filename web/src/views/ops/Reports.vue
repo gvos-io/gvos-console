@@ -1,6 +1,6 @@
-<template>
+﻿<template>
   <div>
-    <a-card title="报表（FR-RPT-001）" style="margin-bottom: 16px">
+    <a-card title="报表" style="margin-bottom: 16px">
       <div class="toolbar">
         <a-button @click="load">刷新</a-button>
         <a-button v-if="canWrite" type="primary" status="warning" @click="rollup">触发 Rollup 汇总</a-button>

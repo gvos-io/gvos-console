@@ -89,8 +89,14 @@ export const api = {
   putGateways: (gws: Gateway[]) => opsWrite<Record<string, unknown>>('put', '/gateways', gws),
   deleteGateway: (id: string) => opsWrite<Record<string, unknown>>('delete', `/gateways/${encodeURIComponent(id)}`),
 
-  // CDRs (FR-CDR-*).
-  cdrs: (params: { cursor?: string; limit?: number }) => opsGet<CursorPage<CdrRow>>('/cdrs', params),
+  // CDRs (FR-CDR-*). Filters are forwarded to core via BFF proxy query.
+  cdrs: (params: {
+    cursor?: string
+    limit?: number
+    account_id?: string
+    dest?: string
+    call_id?: string
+  }) => opsGet<CursorPage<CdrRow>>('/cdrs', params),
 
   // Recording (FR-REC-*).
   recordingInfo: () => opsGet<{ enabled: boolean }>('/recording'),
@@ -107,8 +113,11 @@ export const api = {
     opsWrite<Record<string, unknown>>('post', '/blocklist-entries', e),
   deleteBlocklist: (id: string) => opsWrite<Record<string, unknown>>('delete', `/blocklist-entries/${encodeURIComponent(id)}`),
 
-  // IP allowlist (FR-IP-*).
-  ipRules: () => opsGet<CursorPage<IpRule>>('/ipallow/rules'),
+  // IP allowlist (FR-IP-*). Core GET shape is {rules,count}.
+  ipRules: async () => {
+    const data = await opsGet<{ rules?: IpRule[]; items?: IpRule[]; count?: number }>('/ipallow/rules')
+    return { items: data.items ?? data.rules ?? [], next_cursor: undefined as string | undefined }
+  },
   putIpRules: (rules: IpRule[]) => opsWrite<Record<string, unknown>>('post', '/ipallow/rules', { rules }),
   putIpRulesEmpty: (rules: IpRule[]) => opsWrite<Record<string, unknown>>('post', '/ipallow/rules', { rules, confirm_empty: true }),
   deleteIpRule: (id: string) => opsWrite<Record<string, unknown>>('delete', `/ipallow/rules/${encodeURIComponent(id)}`),

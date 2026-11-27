@@ -1,8 +1,12 @@
-<template>
-  <a-card title="网关整组替换（FR-GW-002）">
+﻿<template>
+  <a-card title="网关整组替换">
+    <div class="nav">
+      <a-button type="text" @click="router.push('/ops/gateways')">← 返回网关列表</a-button>
+    </div>
     <a-alert type="warning" style="margin-bottom: 12px">
       <strong>将替换整套网关配置</strong>。提交前请核对 diff。
     </a-alert>
+    <a-alert v-if="parseError" type="error" style="margin-bottom: 12px" :title="parseError" />
 
     <!-- Diff summary: removed / added / kept. -->
     <div v-if="diff" class="diff">
@@ -28,13 +32,16 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, type Gateway } from '@/api/ops'
 
+const router = useRouter()
 const jsonText = ref('[]')
 const original = ref<Gateway[]>([])
 const diff = ref<{ added: Gateway[]; removed: string[]; kept: number } | null>(null)
 const submitting = ref(false)
+const parseError = ref('')
 
 async function load() {
   try {
@@ -50,9 +57,15 @@ function parse(): Gateway[] | null {
   try {
     const parsed = JSON.parse(jsonText.value)
     if (!Array.isArray(parsed)) throw new Error('not array')
-    return parsed
-  } catch {
-    Message.error('JSON 格式错误')
+    for (const [i, row] of parsed.entries()) {
+      if (!row || typeof row !== 'object') throw new Error(`第 ${i + 1} 项不是对象`)
+      if (!('id' in row)) throw new Error(`第 ${i + 1} 项缺少 id`)
+    }
+    parseError.value = ''
+    return parsed as Gateway[]
+  } catch (e) {
+    parseError.value = e instanceof Error ? e.message : 'JSON 格式错误'
+    diff.value = null
     return null
   }
 }
@@ -67,6 +80,7 @@ function computeDiff() {
     removed: [...oldIds].filter((id) => !newIds.has(id)),
     kept: parsed.filter((g) => oldIds.has(g.id)).length,
   }
+  Message.success('Diff 已更新')
 }
 
 function submit() {
@@ -82,8 +96,7 @@ function submit() {
       try {
         await api.putGateways(parsed)
         Message.success('网关集已替换')
-        await load()
-        diff.value = null
+        router.push('/ops/gateways')
       } catch (err) {
         Message.error(errText(err))
       } finally {
@@ -97,6 +110,9 @@ onMounted(load)
 </script>
 
 <style scoped>
+.nav {
+  margin: -4px 0 8px;
+}
 .diff {
   margin-bottom: 12px;
   padding: 8px 12px;

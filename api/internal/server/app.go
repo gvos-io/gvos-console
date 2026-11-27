@@ -175,6 +175,14 @@ func (a *App) Routes() http.Handler {
 	mux.Handle("DELETE /api/v1/ops/axb/bindings/{x}", a.writeAs("axb.unbind", "ops.axb.write"))
 	mux.Handle("GET /api/v1/ops/axb/stats", a.wrap(a.proxyGet, "ops.axb.read"))
 
+	// DID inbound registry (P2; core /v1/admin/dids).
+	mux.Handle("GET /api/v1/ops/dids", a.wrap(a.proxyGet, "ops.dids.read"))
+	mux.Handle("POST /api/v1/ops/dids", a.writeAs("did.upsert", "ops.dids.write"))
+	mux.Handle("DELETE /api/v1/ops/dids/{number}", a.writeAs("did.delete", "ops.dids.write"))
+
+	// Forced teardown (FR-TEAR-001): core HTTP if present, else NATS.
+	mux.Handle("POST /api/v1/ops/calls/{call_id}/teardown", a.wrap(a.TeardownCall, "ops.teardown.write"))
+
 	// Async tasks (FR-TASK-001/002).
 	mux.Handle("POST /api/v1/tasks", a.wrap(a.TaskCreate, ""))
 	mux.Handle("GET /api/v1/tasks", a.wrap(a.TaskList, ""))

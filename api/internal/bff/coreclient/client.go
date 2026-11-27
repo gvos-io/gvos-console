@@ -53,8 +53,12 @@ type Response struct {
 // Do issues a request against core. method/path are core-plane paths
 // (e.g. GET /v1/stats); body may be nil. requestID propagates
 // X-Request-Id; idemKey, when non-empty, sets Idempotency-Key on
-// money routes (FR-ACCT-003).
-func (c *Client) Do(ctx context.Context, method, path string, body []byte, requestID, idemKey string) (*Response, error) {
+// money routes (FR-ACCT-003). actAsTenant, when non-empty, sets the
+// X-GVOS-Tenant header: core's admin key then acts FOR that tenant on
+// the tenant plane (portal requests carry the console user's tenant,
+// not the key's — previously every portal user saw whatever tenant the
+// single configured key happened to be bound to).
+func (c *Client) Do(ctx context.Context, method, path string, body []byte, requestID, idemKey, actAsTenant string) (*Response, error) {
 	var rdr io.Reader
 	if body != nil {
 		rdr = bytes.NewReader(body)
@@ -70,6 +74,9 @@ func (c *Client) Do(ctx context.Context, method, path string, body []byte, reque
 	}
 	if idemKey != "" {
 		req.Header.Set("Idempotency-Key", idemKey)
+	}
+	if actAsTenant != "" {
+		req.Header.Set("X-GVOS-Tenant", actAsTenant)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -101,19 +108,25 @@ func (c *Client) Do(ctx context.Context, method, path string, body []byte, reque
 
 // GetJSON/PostJSON/PUTJSON are ergonomic wrappers.
 func (c *Client) GetJSON(ctx context.Context, path, requestID string) (*Response, error) {
-	return c.Do(ctx, http.MethodGet, path, nil, requestID, "")
+	return c.Do(ctx, http.MethodGet, path, nil, requestID, "", "")
 }
 
 func (c *Client) PostJSON(ctx context.Context, path string, body []byte, requestID, idemKey string) (*Response, error) {
-	return c.Do(ctx, http.MethodPost, path, body, requestID, idemKey)
+	return c.Do(ctx, http.MethodPost, path, body, requestID, idemKey, "")
 }
 
 func (c *Client) PutJSON(ctx context.Context, path string, body []byte, requestID string) (*Response, error) {
-	return c.Do(ctx, http.MethodPut, path, body, requestID, "")
+	return c.Do(ctx, http.MethodPut, path, body, requestID, "", "")
 }
 
 func (c *Client) Delete(ctx context.Context, path, requestID string) (*Response, error) {
-	return c.Do(ctx, http.MethodDelete, path, nil, requestID, "")
+	return c.Do(ctx, http.MethodDelete, path, nil, requestID, "", "")
+}
+
+// DoAsTenant is Do with the X-GVOS-Tenant header set (the portal
+// plane: core's admin key acts for the named tenant).
+func (c *Client) DoAsTenant(ctx context.Context, method, path string, body []byte, requestID, idemKey, tenant string) (*Response, error) {
+	return c.Do(ctx, method, path, body, requestID, idemKey, tenant)
 }
 
 // KeyPrefix returns the loggable prefix of the core API key.

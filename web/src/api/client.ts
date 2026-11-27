@@ -33,6 +33,7 @@ const CODE_MESSAGES: Record<string, string> = {
   NOT_FOUND: '资源不存在',
   CONFLICT: '请求冲突',
   CORE_UNAVAILABLE: 'gvos-core 暂不可用，请稍后重试',
+  TEARDOWN_UNAVAILABLE: '拆线通道不可用（core API 与 NATS 均不可达）',
   IDEMPOTENCY_CONFLICT: '重复提交与首次请求不一致',
   INSUFFICIENT_CREDIT: '账户余额不足',
   CONFIRM_REQUIRED: '该操作需要二次确认',
@@ -43,7 +44,13 @@ export function errText(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const body = err.response?.data as ApiError | undefined
     if (body?.error?.code) {
-      return CODE_MESSAGES[body.error.code] ?? `${body.error.code}: ${body.error.message}`
+      const detail = (body.error.message || '').trim()
+      // Prefer core's concrete message when present (e.g. SSRF URL reject).
+      if (detail && detail !== body.error.code) {
+        const label = CODE_MESSAGES[body.error.code]
+        return label ? `${label}：${detail}` : `${body.error.code}: ${detail}`
+      }
+      return CODE_MESSAGES[body.error.code] ?? body.error.code
     }
     if (!err.response) return '网络错误，无法连接控制台服务'
     return `服务错误 (${err.response.status})`

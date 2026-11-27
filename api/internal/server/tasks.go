@@ -204,7 +204,7 @@ func (a *App) taskRateImport(ctx context.Context, t *storeTask) error {
 	}
 	body, _ := json.Marshal(req.Rates)
 	resp, err := a.core.Do(ctx, "PUT", "/v1/admin/rates", body,
-		httpx.RequestIDFrom(ctx), "task-"+t.ID)
+		httpx.RequestIDFrom(ctx), "task-"+t.ID, "")
 	if err != nil {
 		return fmt.Errorf("core rates put: %s", coreErrCode(err))
 	}

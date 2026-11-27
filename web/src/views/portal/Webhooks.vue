@@ -26,12 +26,15 @@
     <a-modal v-model:visible="creating" title="新增 Webhook" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
         <a-form-item label="URL" required>
-          <a-input v-model="form.url" placeholder="https://example.com/hook" />
+          <a-input v-model="form.url" placeholder="https://hooks.example.com/gvos" />
+          <template #extra>
+            须 https 公网地址（禁止 http / localhost / 私网 IP）
+          </template>
         </a-form-item>
-        <a-form-item label="订阅事件">
-          <a-select v-model="form.events" multiple placeholder="如 cdr">
-            <a-option value="cdr">cdr（话单）</a-option>
-            <a-option value="low_balance">low_balance（低余额）</a-option>
+        <a-form-item label="订阅事件" required>
+          <a-select v-model="form.events" multiple placeholder="选择合同事件">
+            <a-option value="gvos.cdr.completed">gvos.cdr.completed（话单完成）</a-option>
+            <a-option value="gvos.call.teardown">gvos.call.teardown（拆线）</a-option>
           </a-select>
         </a-form-item>
       </a-form>
@@ -52,8 +55,11 @@ const form = reactive({ url: '', events: [] as string[] })
 async function load() {
   loading.value = true
   try {
-    const page = await portal.webhooks()
-    hooks.value = page.items ?? []
+    const page = (await portal.webhooks()) as {
+      items?: { id: string; url: string; events?: string[] }[]
+      webhooks?: { id: string; url: string; events?: string[] }[]
+    }
+    hooks.value = page.items ?? page.webhooks ?? []
   } catch (err) {
     Message.error(errText(err))
   } finally {
@@ -64,6 +70,10 @@ async function load() {
 async function create() {
   if (!form.url.trim()) {
     Message.error('URL 必填')
+    return false
+  }
+  if (!form.events.length) {
+    Message.error('至少选择一个订阅事件')
     return false
   }
   try {

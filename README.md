@@ -13,7 +13,8 @@ gvos 的管理与运营平台（Web 控制台）。
 | 实时 | NATS 只读订阅 → SSE 看板；Alertmanager 告警入库 |
 
 - **架构**：Vue 3 + TS + Arco Design 前端 · Go `net/http` 单进程 BFF · 自有 PostgreSQL
-- **边界**：只消费 gvos-core 的 HTTP/NATS；不复制计费语义、不直连 core 数据库
+- **边界**：只消费 gvos-core 的 HTTP/NATS；不复制计费语义、不直连 core 数据库（详见 [ADR-0002](docs/adr/0002-console-core-domain-boundary.md)）
+- **形态**：一套 Console（`/ops` 员工 + `/portal` 租户）；不拆独立管理/运营双后台
 - **状态**：P0/P1/P2 全部完成（40 FR），仅 FR-TEAR-001 待 core 提供拆线 API
 
 ## 快速开始
@@ -43,4 +44,4 @@ python test/loop_tests.py          # 17 域 × 10 轮回归（需本地栈在运
 
 ## 文档
 
-[PRD](docs/PRD.md) · [功能规格](docs/functional-spec.md) · [技术方案](docs/tech-design.md) · [数据模型](docs/data-model.md) · [数据结构](docs/data-structures.md) · [时序图](docs/sequences.md) · [实现状态](docs/implementation-status.md) · [缺口](docs/gaps.md) · [AGENTS.md](AGENTS.md)
+[ADR（领域边界）](docs/adr/0002-console-core-domain-boundary.md) · [PRD](docs/PRD.md) · [功能规格](docs/functional-spec.md) · [技术方案](docs/tech-design.md) · [数据模型](docs/data-model.md) · [数据结构](docs/data-structures.md) · [时序图](docs/sequences.md) · [实现状态](docs/implementation-status.md) · [缺口](docs/gaps.md) · [AGENTS.md](AGENTS.md)

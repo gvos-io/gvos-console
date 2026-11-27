@@ -1,5 +1,5 @@
-<template>
-  <a-card title="core API Key 管理（FR-KEY-001）">
+﻿<template>
+  <a-card title="API Key 管理">
     <div class="toolbar">
       <a-button type="primary" @click="creating = true">创建 Key</a-button>
       <span class="hint">明文 key 仅创建时展示一次</span>

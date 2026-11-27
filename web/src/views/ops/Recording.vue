@@ -1,6 +1,6 @@
-<template>
+﻿<template>
   <div class="rec-page">
-    <a-card title="全局录音开关（FR-REC-001）" style="margin-bottom: 16px">
+    <a-card title="全局录音开关" style="margin-bottom: 16px">
       <a-space size="large">
         <a-switch :model-value="enabled" :loading="toggling" @change="toggle">
           <template #checked>已开启</template>
@@ -10,7 +10,7 @@
       </a-space>
     </a-card>
 
-    <a-card title="录音回放（FR-REC-002）">
+    <a-card title="录音回放">
       <a-form :model="{}" layout="inline" style="margin-bottom: 12px">
         <a-form-item label="Call ID">
           <a-input v-model="callId" placeholder="输入通话 ID 查询录音轨" style="width: 280px" allow-clear />
@@ -33,12 +33,14 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
 import { api, errText, recordingUrl } from '@/api/ops'
 
+const route = useRoute()
 const enabled = ref(false)
 const toggling = ref(false)
-const callId = ref('')
+const callId = ref(String(route.query.call_id ?? ''))
 const tracks = ref<string[]>([])
 const searched = ref(false)
 const searching = ref(false)
@@ -90,7 +92,10 @@ async function search() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  if (callId.value.trim()) await search()
+})
 </script>
 
 <style scoped>

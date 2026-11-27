@@ -62,7 +62,7 @@ func (a *App) proxyWrite(w http.ResponseWriter, r *http.Request, action string) 
 	}
 
 	resp, coreErr := a.core.Do(r.Context(), r.Method, corePath(r), body,
-		httpx.RequestIDFrom(r.Context()), "")
+		httpx.RequestIDFrom(r.Context()), "", "")
 
 	if coreErr != nil {
 		if resp == nil {

@@ -1,5 +1,5 @@
-<template>
-  <a-card title="风控规则（FR-RISK-001/002）">
+﻿<template>
+  <a-card title="风控规则">
     <div class="toolbar">
       <a-button type="primary" status="danger" @click="openEdit">编辑规则集（整组替换）</a-button>
       <span class="hint">替换前需二次确认；审计记录摘要</span>

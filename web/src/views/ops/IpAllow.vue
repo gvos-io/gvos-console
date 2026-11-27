@@ -1,5 +1,5 @@
-<template>
-  <a-card title="IP 准入（FR-IP-001）">
+﻿<template>
+  <a-card title="IP 准入">
     <a-alert type="warning" style="margin-bottom: 12px">
       准入列表默认拒绝（default-deny）：清空规则 = 所有 SIP 源将被拒，需二次确认（confirm_empty）。
     </a-alert>
@@ -29,8 +29,12 @@
 
     <a-modal v-model:visible="creating" title="新增 IP 准入规则" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
+        <a-form-item label="规则 ID" required>
+          <a-input v-model="form.id" placeholder="如 office / net（唯一）" />
+        </a-form-item>
         <a-form-item label="CIDR" required>
-          <a-input v-model="form.cidr" placeholder="如 10.1.2.0/24" />
+          <a-input v-model="form.cidr" placeholder="如 10.1.2.0/24 或 127.0.0.1/32" />
+          <template #extra>单 IP 请写 /32；裸 IP 会自动补成 /32</template>
         </a-form-item>
         <a-form-item label="动作">
           <a-select v-model="form.action">
@@ -51,13 +55,22 @@ import { api, errText, type IpRule } from '@/api/ops'
 const rules = ref<IpRule[]>([])
 const loading = ref(false)
 const creating = ref(false)
-const form = reactive({ cidr: '', action: 'allow' })
+const form = reactive({ id: '', cidr: '', action: 'allow' })
+
+function normalizeCidr(raw: string): string {
+  const s = raw.trim()
+  if (!s) return s
+  if (s.includes('/')) return s
+  // Bare IPv4/IPv6 → host route.
+  return `${s}/32`
+}
 
 async function load() {
   loading.value = true
   try {
-    const page = await api.ipRules()
-    rules.value = page.items ?? []
+    // Core returns {rules,count}; CursorPage shape uses items.
+    const page = (await api.ipRules()) as { items?: IpRule[]; rules?: IpRule[] }
+    rules.value = page.items ?? page.rules ?? []
   } catch (err) {
     Message.error(errText(err))
   } finally {
@@ -66,12 +79,30 @@ async function load() {
 }
 
 async function create() {
-  if (!form.cidr.trim()) {
+  const id = form.id.trim() || `rule-${Date.now().toString(36)}`
+  const cidr = normalizeCidr(form.cidr)
+  if (!cidr) {
     Message.error('CIDR 不能为空')
     return false
   }
+  if (rules.value.some((r) => r.id === id)) {
+    Message.error(`规则 ID「${id}」已存在`)
+    return false
+  }
   try {
-    await api.putIpRules([...rules.value, { id: '', ...form, cidr: form.cidr.trim() }])
+    // POST is full-set replace — merge onto the currently loaded list.
+    await api.putIpRules([
+      ...rules.value.map((r) => ({
+        id: r.id,
+        cidr: String(r.cidr ?? ''),
+        action: String(r.action ?? 'allow'),
+        note: String(r.note ?? ''),
+      })),
+      { id, cidr, action: form.action, note: '' },
+    ])
+    form.id = ''
+    form.cidr = ''
+    form.action = 'allow'
     Message.success('已添加')
     await load()
     return true

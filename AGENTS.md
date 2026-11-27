@@ -2,12 +2,13 @@
 
 本文件给**人类开发者与编码智能体**。实现前必读（完整交接包）：
 
-1. [docs/PRD.md](docs/PRD.md) — 产品目标、边界、里程碑  
-2. [docs/functional-spec.md](docs/functional-spec.md) — **按 FR-ID 实现与验收**  
-3. [docs/tech-design.md](docs/tech-design.md) — 详细技术方案  
-4. [docs/data-model.md](docs/data-model.md) — 库表与 Redis/缓存  
-5. [docs/data-structures.md](docs/data-structures.md) — 核心数据结构  
-6. [docs/sequences.md](docs/sequences.md) — 功能时序图  
+1. [docs/adr/0002-console-core-domain-boundary.md](docs/adr/0002-console-core-domain-boundary.md) — **与 core 的领域边界 / 产品形态（权威）**  
+2. [docs/PRD.md](docs/PRD.md) — 产品目标、边界、里程碑  
+3. [docs/functional-spec.md](docs/functional-spec.md) — **按 FR-ID 实现与验收**  
+4. [docs/tech-design.md](docs/tech-design.md) — 详细技术方案  
+5. [docs/data-model.md](docs/data-model.md) — 库表与 Redis/缓存  
+6. [docs/data-structures.md](docs/data-structures.md) — 核心数据结构  
+7. [docs/sequences.md](docs/sequences.md) — 功能时序图  
 
 上游控制面仓库（只读依赖契约）：`../gvos-core` 或 https://github.com/gvos-io/gvos-core  
 
@@ -26,9 +27,10 @@
 3. **禁止** 浏览器持有 `GVOS_CORE_API_KEY` 或 `X-GVOS-Internal`。  
 4. **禁止** UI 暴露或调用 `/v1/call/*`、`/v1/internal/*`。  
 5. **禁止** 在 console 复刻计费步长、锁定、进位；金额进位以 core 为准。  
-6. 产品名 **gvos**（无横杠），禁止文案「G-VOS」。  
-7. 每个功能 PR 必须引用 **FR-ID**（如 `FR-ACCT-003`）。  
-8. 技术栈锁定：前端 **Vue3 + Arco Design Pro**；后端 **Go 1.22+ + `net/http`（推荐）或 Gin**，单进程 BFF。**禁止**引入 Kratos/go-zero 等微服务框架（改动须先改 PRD）。
+6. 产品名 **gvos**（无横杠），禁止文案「G-VOS」；人机产品名 **gvos-console**（不要改成 gvos-admin，见 ADR-0002）。  
+7. 每个功能 PR 必须引用 **FR-ID**（如 `FR-ACCT-003`）；触及数据归属时对照 **ADR-0002 三问**。  
+8. 技术栈锁定：前端 **Vue3 + Arco Design Pro**；后端 **Go 1.22+ + `net/http`（推荐）或 Gin**，单进程 BFF。**禁止**引入 Kratos/go-zero 等微服务框架（改动须先改 PRD）。  
+9. **禁止** 在 console 建 accounts/CDR/rates/gateways 等业务权威或长期镜像表；**禁止** 现阶段拆「管理后台 / 运营后台」两个仓库（员工侧用 `/ops` + RBAC 视图）。
 
 ---
 

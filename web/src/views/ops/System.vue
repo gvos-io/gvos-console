@@ -1,5 +1,5 @@
-<template>
-  <a-card title="系统信息（FR-SYS-001）">
+﻿<template>
+  <a-card title="系统信息">
     <a-descriptions :column="1" bordered size="large">
       <a-descriptions-item label="console 版本">{{ info.console_version || '—' }}</a-descriptions-item>
       <a-descriptions-item label="core 地址">{{ info.core_base_url || '—' }}</a-descriptions-item>

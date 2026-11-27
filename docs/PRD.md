@@ -152,13 +152,17 @@ core 已提供较完整的运营管理 HTTP 面（`/v1/admin/*`）与租户自�
 
 ### 5.2 数据所有权
 
+> **权威细则与产品形态（命名、是否拆双后台、灰区裁决、三问）见 [ADR-0002](adr/0002-console-core-domain-boundary.md)。** 本节为摘要；冲突时以 ADR 为准。
+
 | 数据 | 权威系统 | console 可否自建副本 |
 |---|---|---|
-| 账户余额、费率、CDR、网关、风控、套餐、Webhook、core API Key | **gvos-core** | 可缓存只读；**写必须经 core API** |
-| 操作员账号、角色、菜单权限、登录会话、UI 偏好、导出任务元数据、console 操作审计 | **gvos-console** | 自有 PostgreSQL |
+| 账户余额、费率、CDR、网关、风控、套餐、Webhook、core API Key、DID | **gvos-core** | 可缓存只读；**写必须经 core API** |
+| 操作员账号、角色、菜单权限、登录会话、UI 偏好、导出任务元数据、console 操作审计、动钱幂等键 | **gvos-console** | 自有 PostgreSQL |
+| Core 业务审计 vs Console 操作审计 | **双轨** | 各记各的；不合并废一侧 |
 | 计费对账结果 | core / 运维 SQL | console 只展示或触发只读查询接口（若 core 后续提供） |
 
-**禁止**：console-api 使用 core 的业务库连接串对 `accounts` / `balance_ledger` / `cdr` 等做写操作。
+**禁止**：console-api 使用 core 的业务库连接串对 `accounts` / `balance_ledger` / `cdr` 等做写操作。  
+**产品形态**：一套 `gvos-console`（`/ops` 员工 + `/portal` 租户）；不拆独立「管理后台 / 运营后台」仓库。
 
 ### 5.3 鉴权模型
 

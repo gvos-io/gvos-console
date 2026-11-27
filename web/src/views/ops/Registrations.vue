@@ -1,5 +1,5 @@
-<template>
-  <a-card title="注册镜像（FR-REG-001，只读）">
+﻿<template>
+  <a-card title="注册镜像">
     <div class="toolbar">
       <a-input-search v-model="keyword" placeholder="按用户过滤（前端）" style="width: 240px" search-button />
       <a-button @click="load">刷新</a-button>

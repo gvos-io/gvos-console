@@ -1,0 +1,27 @@
+/* Brand tokens — overridable via window.__GVOS_BRAND_THEME__ later.
+   Keep flat; no gradients. Density tuned for ops console. */
+:root {
+  --gvos-brand: #0f6e56;
+  --gvos-brand-soft: #e6f4ef;
+  --gvos-content-pad: 16px;
+  --gvos-radius: 6px;
+}
+
+body {
+  font-feature-settings: 'tnum' 1;
+}
+
+.ops-content,
+.portal-content {
+  padding: var(--gvos-content-pad) !important;
+}
+
+.brand .tag {
+  background: var(--gvos-brand-soft) !important;
+  color: var(--gvos-brand) !important;
+}
+
+.login-page .brand {
+  color: var(--gvos-brand);
+  letter-spacing: 0.02em;
+}

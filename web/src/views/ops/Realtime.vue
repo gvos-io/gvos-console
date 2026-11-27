@@ -1,5 +1,5 @@
-<template>
-  <a-card title="实时看板（FR-RT-001）">
+﻿<template>
+  <a-card title="实时看板">
     <template #extra>
       <a-tag :color="connected ? 'green' : 'gray'">{{ connected ? '已连接' : '未连接' }}</a-tag>
       <a-switch v-model="live" size="small" style="margin-left: 12px" />

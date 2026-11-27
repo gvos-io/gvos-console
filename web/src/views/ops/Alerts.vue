@@ -1,5 +1,5 @@
-<template>
-  <a-card title="告警中心（FR-RT-002）">
+﻿<template>
+  <a-card title="告警中心">
     <div class="toolbar">
       <a-select v-model="statusFilter" style="width: 140px" placeholder="状态">
         <a-option value="">全部状态</a-option>

@@ -1,5 +1,5 @@
-<template>
-  <a-card title="任务中心（FR-TASK-001/002）">
+﻿<template>
+  <a-card title="任务中心">
     <div class="toolbar">
       <a-button type="primary" @click="startExport" :loading="creating">新建 CDR 全量导出</a-button>
       <a-button @click="openImport">CSV 导入费率</a-button>
@@ -34,7 +34,7 @@
     </a-spin>
 
     <!-- CSV import: paste → preview (valid + problems) → confirm task -->
-    <a-modal v-model:visible="importing" title="CSV 导入费率（FR-TASK-002）" :width="620" :footer="false">
+    <a-modal v-model:visible="importing" title="CSV 导入费率" :width="620" :footer="false">
       <a-steps :current="step" size="small" style="margin-bottom: 16px">
         <a-step description="粘贴 CSV">校验</a-step>
         <a-step description="核对行集">预览</a-step>

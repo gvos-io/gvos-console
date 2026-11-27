@@ -1,5 +1,5 @@
-<template>
-  <a-card title="黑名单（FR-BL-001）">
+﻿<template>
+  <a-card title="黑名单">
     <div class="toolbar">
       <a-button type="primary" @click="creating = true">新增</a-button>
     </div>
