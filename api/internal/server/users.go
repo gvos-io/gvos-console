@@ -148,10 +148,16 @@ func (a *App) RoleList(w http.ResponseWriter, r *http.Request) {
 // core health. No secrets.
 func (a *App) SystemInfo(w http.ResponseWriter, r *http.Request) {
 	coreOK := a.core.Healthy(r.Context())
+	sessionBackend := "memory"
+	if a.sessions != nil {
+		sessionBackend = a.sessions.Backend()
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"console_version": "0.1.0",
-		"core_base_url":   maskURL(a.cfg.CoreBaseURL),
-		"core_health":     boolStr(coreOK),
+		"console_version":  "0.1.0",
+		"core_base_url":    maskURL(a.cfg.CoreBaseURL),
+		"core_health":      boolStr(coreOK),
+		"session_backend":  sessionBackend,
+		"redis_configured": a.cfg.RedisURL != "",
 	})
 }
 

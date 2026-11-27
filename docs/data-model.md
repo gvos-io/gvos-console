@@ -186,8 +186,9 @@ console_users ──< console_idempotency_keys   (可选，动钱幂等落库)
 
 | Key 模式 | 类型 | TTL | 用途 |
 |---|---|---|---|
-| `gvos:console:session:{jti}` | string | 与 JWT 对齐或更短 | 可选登出黑名单/会话吊销（P1） |
-| `gvos:console:login:fail:{ip}` | string/counter | 15m | 登录失败计数，超阈锁定（P1） |
+| `gvos:console:session:{jti}` | string | 与 JWT 对齐或更短 | 登出黑名单 / JTI 吊销（多副本） |
+| `gvos:console:login:fail:{ip}:{user}` | string/counter | 15m | 登录失败计数，≥5 锁定 |
+| `gvos:console:refresh:{token}` | string(JSON) | 7d | refresh token（消费即删，旋转） |
 | `gvos:console:rbac:user:{user_id}` | string(JSON) | 5m | 用户权限码集合缓存；用户/角色变更时 `DEL` |
 | `gvos:console:core:stats` | string(JSON) | 5–15s | 工作台 `/v1/stats` 短缓存，防刷 |
 | `gvos:console:core:health` | string | 5s | core `/healthz` |

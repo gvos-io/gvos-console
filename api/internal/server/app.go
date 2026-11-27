@@ -31,7 +31,7 @@ type App struct {
 	taskDir  string
 	hub      *hub
 	natsConn *nats.Conn
-	sessions *sessionGate
+	sessions SessionGate
 	metrics  *metrics
 }
 
@@ -51,7 +51,7 @@ func New(cfg *conf.Config) (*App, error) {
 		tokens:   auth.NewManager(cfg.JWTSecret),
 		core:     coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
 		audit:    audit.New(st),
-		sessions: newSessionGate(),
+		sessions: newSessionGate(cfg.RedisURL),
 		metrics:  newMetrics(),
 	}
 	app.core.SetObserver(func(err error, d time.Duration) {

@@ -142,15 +142,15 @@ func (a *App) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claims := &auth.Claims{
-		Sub: rec.userID, Username: rec.username, TenantID: rec.tenantID,
-		Roles: rec.roles, Perms: rec.perms, JTI: uuid.NewString(),
+		Sub: rec.UserID, Username: rec.Username, TenantID: rec.TenantID,
+		Roles: rec.Roles, Perms: rec.Perms, JTI: uuid.NewString(),
 	}
 	token, expiresIn, err := a.tokens.Issue(claims)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "token issue failed")
 		return
 	}
-	next := a.sessions.IssueRefresh(rec.userID, rec.username, rec.tenantID, rec.roles, rec.perms)
+	next := a.sessions.IssueRefresh(rec.UserID, rec.Username, rec.TenantID, rec.Roles, rec.Perms)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"access_token":       token,
 		"token_type":         "Bearer",

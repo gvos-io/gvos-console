@@ -18,6 +18,14 @@
             {{ oidc.enabled ? `已配置：${oidc.issuer}` : '未启用（密码登录）' }}
           </a-tag>
         </a-descriptions-item>
+        <a-descriptions-item label="会话后端">
+          <a-tag :color="info.session_backend === 'redis' ? 'green' : 'orangered'">
+            {{ info.session_backend || 'memory' }}
+          </a-tag>
+          <span v-if="info.redis_configured === 'true' || info.redis_configured === true" class="hint">
+            （REDIS_URL 已配置）
+          </span>
+        </a-descriptions-item>
       </a-descriptions>
 
       <h4 class="section">白标外观</h4>
@@ -101,5 +109,10 @@ onMounted(load)
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text-2);
+}
+.hint {
+  margin-left: 8px;
+  color: var(--color-text-3);
+  font-size: 12px;
 }
 </style>

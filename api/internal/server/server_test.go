@@ -163,7 +163,7 @@ func newTestApp(t *testing.T, coreSrv *httptest.Server) (*App, *fakeStore) {
 		cfg: cfg, st: fs, tokens: auth.NewManager(cfg.JWTSecret),
 		core:     coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
 		audit:    audit.New(fs),
-		sessions: newSessionGate(),
+		sessions: newSessionGate(""),
 		metrics:  newMetrics(),
 	}
 	app.statsCacheInit()
