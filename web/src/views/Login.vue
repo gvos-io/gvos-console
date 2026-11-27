@@ -49,7 +49,7 @@ async function onSubmit() {
   loading.value = true
   try {
     const result = await login(form.value.username, form.value.password)
-    session.set(result.access_token, result.user)
+    session.set(result.access_token, result.user, result.refresh_token)
     // Tenant users land in the portal; ops users land in the console.
     const target = result.user.tenant_id ? '/portal/dashboard' : '/ops/dashboard'
     router.push((route.query.redirect as string) || target)

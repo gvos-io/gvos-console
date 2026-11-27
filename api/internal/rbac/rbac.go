@@ -71,9 +71,15 @@ func require(m *auth.Manager, permission string, tokenOf func(*http.Request) str
 // RequirePortal authenticates and asserts the caller IS a tenant user
 // (tenant_id non-empty). Tenant users only ever reach the portal plane.
 func RequirePortal(m *auth.Manager) func(http.Handler) http.Handler {
+	return RequirePortalToken(m, auth.BearerFrom)
+}
+
+// RequirePortalToken is RequirePortal with a custom token extractor
+// (BearerOrQuery for WebSocket streams).
+func RequirePortalToken(m *auth.Manager, tokenOf func(*http.Request) string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			tok := auth.BearerFrom(r)
+			tok := tokenOf(r)
 			if tok == "" {
 				httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "login required")
 				return

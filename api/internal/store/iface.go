@@ -44,6 +44,17 @@ type Store interface {
 	// Alerts (FR-RT-002).
 	UpsertAlert(ctx context.Context, a *Alert) error
 	ListAlerts(ctx context.Context, status, severity string, limit int) ([]Alert, error)
+
+	// Ops extras (approvals / CRM notes / tickets).
+	CreateApproval(ctx context.Context, a *Approval) error
+	ListApprovals(ctx context.Context, status string, limit int) ([]Approval, error)
+	GetApproval(ctx context.Context, id string) (*Approval, error)
+	DecideApproval(ctx context.Context, id, status, decidedBy, note string) error
+	AddAccountNote(ctx context.Context, n *AccountNote) error
+	ListAccountNotes(ctx context.Context, accountID string, limit int) ([]AccountNote, error)
+	CreateTicket(ctx context.Context, t *Ticket) error
+	ListTickets(ctx context.Context, status string, limit int) ([]Ticket, error)
+	UpdateTicketStatus(ctx context.Context, id, status string) error
 }
 
 // Pooler is the DDL surface used by migrations/bootstrap.

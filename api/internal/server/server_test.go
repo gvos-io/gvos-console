@@ -107,6 +107,26 @@ func (f *fakeStore) ListAlerts(context.Context, string, string, int) ([]store.Al
 	return []store.Alert{}, nil
 }
 
+func (f *fakeStore) CreateApproval(context.Context, *store.Approval) error { return nil }
+func (f *fakeStore) ListApprovals(context.Context, string, int) ([]store.Approval, error) {
+	return nil, nil
+}
+func (f *fakeStore) GetApproval(context.Context, string) (*store.Approval, error) {
+	return nil, store.ErrNotFound
+}
+func (f *fakeStore) DecideApproval(context.Context, string, string, string, string) error {
+	return nil
+}
+func (f *fakeStore) AddAccountNote(context.Context, *store.AccountNote) error { return nil }
+func (f *fakeStore) ListAccountNotes(context.Context, string, int) ([]store.AccountNote, error) {
+	return nil, nil
+}
+func (f *fakeStore) CreateTicket(context.Context, *store.Ticket) error { return nil }
+func (f *fakeStore) ListTickets(context.Context, string, int) ([]store.Ticket, error) {
+	return nil, nil
+}
+func (f *fakeStore) UpdateTicketStatus(context.Context, string, string) error { return nil }
+
 // Housekeeping + status probe.
 func (f *fakeStore) DeleteExpiredIdem(context.Context) (int64, error) { return 0, nil }
 func (f *fakeStore) DeleteStaleTasks(context.Context, time.Duration) (int64, error) {
@@ -141,8 +161,10 @@ func newTestApp(t *testing.T, coreSrv *httptest.Server) (*App, *fakeStore) {
 	}
 	app := &App{
 		cfg: cfg, st: fs, tokens: auth.NewManager(cfg.JWTSecret),
-		core:  coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
-		audit: audit.New(fs),
+		core:     coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
+		audit:    audit.New(fs),
+		sessions: newSessionGate(),
+		metrics:  newMetrics(),
 	}
 	app.statsCacheInit()
 	app.hub = newHub() // realtime needs the hub; no NATS in tests

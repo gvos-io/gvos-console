@@ -15,9 +15,11 @@ type ctxKey int
 
 const (
 	ctxRequestID ctxKey = iota
+	ctxTraceParent
 )
 
-// RequestID assigns/propagates X-Request-Id (also echoed to core).
+// RequestID assigns/propagates X-Request-Id (also echoed to core)
+// and optional W3C traceparent for OTel-compatible forwarding.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-Id")
@@ -26,6 +28,9 @@ func RequestID(next http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Request-Id", id)
 		ctx := context.WithValue(r.Context(), ctxRequestID, id)
+		if tp := r.Header.Get("traceparent"); tp != "" && len(tp) <= 128 {
+			ctx = context.WithValue(ctx, ctxTraceParent, tp)
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -33,6 +38,14 @@ func RequestID(next http.Handler) http.Handler {
 // RequestIDFrom extracts the request id set by the middleware.
 func RequestIDFrom(ctx context.Context) string {
 	if v, ok := ctx.Value(ctxRequestID).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// TraceParentFrom returns the inbound W3C traceparent, if any.
+func TraceParentFrom(ctx context.Context) string {
+	if v, ok := ctx.Value(ctxTraceParent).(string); ok {
 		return v
 	}
 	return ""

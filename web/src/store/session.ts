@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import type { UserInfo } from '@/api/types'
 
 const TOKEN_KEY = 'gvos_console_token'
+const REFRESH_KEY = 'gvos_console_refresh'
 const USER_KEY = 'gvos_console_user'
 
 function loadUser(): UserInfo | null {
@@ -17,6 +18,7 @@ function loadUser(): UserInfo | null {
 export const useSession = defineStore('session', {
   state: () => ({
     token: localStorage.getItem(TOKEN_KEY) ?? '',
+    refreshToken: localStorage.getItem(REFRESH_KEY) ?? '',
     user: loadUser(),
   }),
   getters: {
@@ -27,16 +29,23 @@ export const useSession = defineStore('session', {
     },
   },
   actions: {
-    set(token: string, user: UserInfo) {
+    set(token: string, user: UserInfo, refreshToken?: string) {
       this.token = token
       this.user = user
       localStorage.setItem(TOKEN_KEY, token)
       localStorage.setItem(USER_KEY, JSON.stringify(user))
+      if (refreshToken != null) {
+        this.refreshToken = refreshToken
+        if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
+        else localStorage.removeItem(REFRESH_KEY)
+      }
     },
     clear() {
       this.token = ''
+      this.refreshToken = ''
       this.user = null
       localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(REFRESH_KEY)
       localStorage.removeItem(USER_KEY)
     },
     // Wildcard "*" (super_admin) matches everything.

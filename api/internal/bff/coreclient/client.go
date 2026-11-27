@@ -16,10 +16,16 @@ import (
 )
 
 type Client struct {
-	baseURL string
-	apiKey  string
-	http    *http.Client
-	version string
+	baseURL  string
+	apiKey   string
+	http     *http.Client
+	version  string
+	observe  func(err error, d time.Duration) // optional metrics hook
+}
+
+// SetObserver attaches a latency/error callback (console /metrics).
+func (c *Client) SetObserver(fn func(err error, d time.Duration)) {
+	c.observe = fn
 }
 
 func New(baseURL, apiKey string, timeout time.Duration) *Client {
@@ -81,14 +87,25 @@ func (c *Client) Do(ctx context.Context, method, path string, body []byte, reque
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	// Optional W3C trace context (OTel-compatible) when inbound.
+	if tp := httpx.TraceParentFrom(ctx); tp != "" {
+		req.Header.Set("traceparent", tp)
+	}
 
+	start := time.Now()
 	resp, err := c.http.Do(req)
 	if err != nil {
+		if c.observe != nil {
+			c.observe(err, time.Since(start))
+		}
 		return nil, err // transport failure → CORE_UNAVAILABLE at the handler
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
+		if c.observe != nil {
+			c.observe(err, time.Since(start))
+		}
 		return nil, err
 	}
 
@@ -101,7 +118,13 @@ func (c *Client) Do(ctx context.Context, method, path string, body []byte, reque
 			ce.Code = env.Error.Code
 			ce.Message = env.Error.Message
 		}
+		if c.observe != nil {
+			c.observe(ce, time.Since(start))
+		}
 		return &Response{Status: resp.StatusCode, Body: b}, ce
+	}
+	if c.observe != nil {
+		c.observe(nil, time.Since(start))
 	}
 	return &Response{Status: resp.StatusCode, Body: b}, nil
 }

@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -30,6 +31,8 @@ type App struct {
 	taskDir  string
 	hub      *hub
 	natsConn *nats.Conn
+	sessions *sessionGate
+	metrics  *metrics
 }
 
 func New(cfg *conf.Config) (*App, error) {
@@ -42,13 +45,18 @@ func New(cfg *conf.Config) (*App, error) {
 	}
 
 	app := &App{
-		cfg:    cfg,
-		st:     st,
-		ddl:    st.Pool(),
-		tokens: auth.NewManager(cfg.JWTSecret),
-		core:   coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
-		audit:  audit.New(st),
+		cfg:      cfg,
+		st:       st,
+		ddl:      st.Pool(),
+		tokens:   auth.NewManager(cfg.JWTSecret),
+		core:     coreclient.New(cfg.CoreBaseURL, cfg.CoreAPIKey, cfg.CoreTimeout),
+		audit:    audit.New(st),
+		sessions: newSessionGate(),
+		metrics:  newMetrics(),
 	}
+	app.core.SetObserver(func(err error, d time.Duration) {
+		app.metrics.ObserveCore(err, d)
+	})
 
 	if err := app.migrate(ctx); err != nil {
 		st.Close()
@@ -96,10 +104,16 @@ func (a *App) Routes() http.Handler {
 		})
 	})
 
-	// Auth (FR-PLAT-003).
+	// Auth (FR-PLAT-003) + M3 refresh / OIDC discovery.
 	mux.HandleFunc("POST /api/v1/auth/login", a.Login)
+	mux.HandleFunc("POST /api/v1/auth/refresh", a.Refresh)
 	mux.Handle("POST /api/v1/auth/logout", a.wrap(a.Logout, ""))
 	mux.Handle("GET /api/v1/auth/me", a.wrap(a.Me, ""))
+	mux.HandleFunc("GET /api/v1/auth/oidc/config", a.OIDCConfig)
+	mux.HandleFunc("GET /api/v1/auth/oidc/start", a.OIDCStart)
+
+	// Prometheus metrics (unauthenticated counters; gate at ingress).
+	mux.HandleFunc("GET /metrics", a.handleMetrics)
 
 	// Ops plane (FR-PLAT-002 proxy + FR-DASH-001).
 	mux.Handle("GET /api/v1/ops/dashboard/stats", a.wrap(a.DashboardStats, "ops.dashboard.read"))
@@ -210,6 +224,7 @@ func (a *App) Routes() http.Handler {
 	mux.Handle("GET /api/v1/portal/dashboard/stats", a.portalWrap(a.portalGet))
 	mux.Handle("GET /api/v1/portal/accounts", a.portalWrap(a.portalGet))
 	mux.Handle("GET /api/v1/portal/cdrs", a.portalWrap(a.portalGet))
+	mux.Handle("GET /api/v1/portal/cdr-stream", a.portalStreamWrap(a.portalCDRStream))
 	mux.Handle("GET /api/v1/portal/packages/usage", a.portalWrap(a.portalGet))
 	// Webhook self-service (the only tenant writes).
 	mux.Handle("GET /api/v1/portal/webhooks", a.portalWrap(a.portalGet))
@@ -227,13 +242,34 @@ func (a *App) Routes() http.Handler {
 	// System info (FR-SYS-001).
 	mux.Handle("GET /api/v1/system/info", a.wrap(a.SystemInfo, "ops.system.read"))
 
+	// Approvals / CRM notes / tickets (console-domain extras).
+	mux.Handle("GET /api/v1/ops/approvals", a.wrap(a.ApprovalList, "ops.accounts.topup"))
+	mux.Handle("POST /api/v1/ops/approvals", a.wrap(a.ApprovalCreate, "ops.accounts.topup"))
+	mux.Handle("POST /api/v1/ops/approvals/{id}/decide", a.wrap(a.ApprovalDecide, "ops.accounts.topup"))
+	mux.Handle("GET /api/v1/ops/accounts/{id}/notes", a.wrap(a.AccountNoteList, "ops.accounts.read"))
+	mux.Handle("POST /api/v1/ops/accounts/{id}/notes", a.wrap(a.AccountNoteCreate, "ops.accounts.write"))
+	mux.Handle("GET /api/v1/ops/tickets", a.wrap(a.TicketList, "ops.accounts.read"))
+	mux.Handle("POST /api/v1/ops/tickets", a.wrap(a.TicketCreate, "ops.accounts.write"))
+	mux.Handle("PUT /api/v1/ops/tickets/{id}", a.wrap(a.TicketUpdate, "ops.accounts.write"))
+
+	// Account CSV import preview (FR-TASK-002 complement).
+	mux.Handle("POST /api/v1/tasks/account-import/preview", a.wrap(a.AccountImportPreview, "ops.accounts.write"))
+
 	return a.chain(mux)
 }
 
 // wrap applies the auth+RBAC middleware (JWT-verified claims are
 // injected before the handler runs; permission "" = authenticated only).
+// Revoked JTIs (logout) are rejected after verify.
 func (a *App) wrap(h http.HandlerFunc, permission string) http.Handler {
-	return rbac.Require(a.tokens, permission)(h)
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil && a.sessions.IsRevoked(claims.JTI) {
+			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "session revoked")
+			return
+		}
+		h(w, r)
+	})
+	return rbac.Require(a.tokens, permission)(inner)
 }
 
 // writeAs wraps proxyWrite with its audit action code.
@@ -255,8 +291,20 @@ func (a *App) portalWrap(h http.HandlerFunc) http.Handler {
 	return rbac.RequirePortal(a.tokens)(h)
 }
 
+// portalStreamWrap allows ?access_token= for browser WebSocket (no custom headers).
+func (a *App) portalStreamWrap(h http.HandlerFunc) http.Handler {
+	return rbac.RequirePortalToken(a.tokens, auth.BearerOrQuery)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil && a.sessions.IsRevoked(claims.JTI) {
+			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "session revoked")
+			return
+		}
+		h(w, r)
+	}))
+}
+
 func (a *App) chain(mux *http.ServeMux) http.Handler {
 	var h http.Handler = mux
+	h = a.metricsMiddleware(h)
 	h = httpx.RequestID(h)
 	h = httpx.AccessLog(h)
 	h = httpx.Recover(h)
@@ -264,6 +312,36 @@ func (a *App) chain(mux *http.ServeMux) http.Handler {
 		h = httpx.CORS(a.cfg.CORSOrigins)(h)
 	}
 	return h
+}
+
+func (a *App) metricsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/metrics" || strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		rw := &statusCapture{ResponseWriter: w, code: 200}
+		next.ServeHTTP(rw, r)
+		if a.metrics != nil {
+			a.metrics.IncHTTP(rw.code)
+		}
+	})
+}
+
+type statusCapture struct {
+	http.ResponseWriter
+	code int
+}
+
+func (s *statusCapture) WriteHeader(code int) {
+	s.code = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusCapture) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 func boolStr(b bool) string {

@@ -100,6 +100,8 @@ func (a *App) executeTask(ctx context.Context, t *storeTask) error {
 		return a.taskCdrExport(ctx, t)
 	case "rate_import":
 		return a.taskRateImport(ctx, t)
+	case "account_import":
+		return a.taskAccountImport(ctx, t)
 	default:
 		return fmt.Errorf("unknown task type %s", t.Type)
 	}
@@ -210,6 +212,30 @@ func (a *App) taskRateImport(ctx context.Context, t *storeTask) error {
 	}
 	if resp.Status >= 300 {
 		return fmt.Errorf("core rejected rates import: %d", resp.Status)
+	}
+	return nil
+}
+
+// taskAccountImport creates accounts one-by-one via core admin API.
+func (a *App) taskAccountImport(ctx context.Context, t *storeTask) error {
+	var req struct {
+		Accounts []map[string]any `json:"accounts"`
+	}
+	if err := json.Unmarshal(t.Request, &req); err != nil {
+		return err
+	}
+	for i, acc := range req.Accounts {
+		body, _ := json.Marshal(acc)
+		idem := fmt.Sprintf("task-%s-%d", t.ID, i)
+		resp, err := a.core.Do(ctx, "POST", "/v1/admin/accounts", body,
+			httpx.RequestIDFrom(ctx), idem, "")
+		if err != nil {
+			return fmt.Errorf("account row %d: %s", i+1, coreErrCode(err))
+		}
+		if resp != nil && resp.Status >= 300 {
+			return fmt.Errorf("account row %d rejected: %d", i+1, resp.Status)
+		}
+		_ = a.st.TaskProgress(ctx, t.ID, i+1)
 	}
 	return nil
 }

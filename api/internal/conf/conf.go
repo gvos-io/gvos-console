@@ -24,6 +24,10 @@ type Config struct {
 	CORSOrigins       []string
 	LogLevel          string
 
+	// OIDC/SSO (optional; discovery only until full exchange is wired).
+	OIDCIssuer   string
+	OIDCClientID string
+
 	IdempotencyTTL time.Duration // default 24h
 	StatsCacheTTL  time.Duration // default 10s
 }
@@ -41,6 +45,8 @@ func Load() (*Config, error) {
 		NATSURL:           os.Getenv("CONSOLE_NATS_URL"),
 		AlertSecret:       os.Getenv("CONSOLE_ALERT_SECRET"),
 		LogLevel:          env("LOG_LEVEL", "info"),
+		OIDCIssuer:        os.Getenv("CONSOLE_OIDC_ISSUER"),
+		OIDCClientID:      os.Getenv("CONSOLE_OIDC_CLIENT_ID"),
 		IdempotencyTTL:    24 * time.Hour,
 		StatsCacheTTL:     10 * time.Second,
 	}

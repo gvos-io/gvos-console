@@ -50,15 +50,20 @@ func (a *App) TaskCreate(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "ops.rates.write required")
 			return
 		}
+	case "account_import":
+		if !hasPermCode(claims.Perms, "ops.accounts.write") {
+			httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "ops.accounts.write required")
+			return
+		}
 	default:
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "unknown task type")
 		return
 	}
 
-	// rate_import: the request must carry validated rows (from the
-	// preview step). Raw passthrough of {"rates": [...]} shape.
+	// import tasks: validated rows from preview; export: cursor/limit.
 	taskRequest := body
-	if req.Type == "rate_import" {
+	switch req.Type {
+	case "rate_import":
 		var shape struct {
 			Rates []map[string]any `json:"rates"`
 		}
@@ -67,7 +72,16 @@ func (a *App) TaskCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		taskRequest, _ = json.Marshal(map[string]any{"rates": shape.Rates})
-	} else {
+	case "account_import":
+		var shape struct {
+			Accounts []map[string]any `json:"accounts"`
+		}
+		if err := json.Unmarshal(body, &shape); err != nil || len(shape.Accounts) == 0 {
+			httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "accounts[] required (use the preview step first)")
+			return
+		}
+		taskRequest, _ = json.Marshal(map[string]any{"accounts": shape.Accounts})
+	default:
 		taskRequest, _ = json.Marshal(map[string]any{"cursor": req.Cursor, "limit": req.Limit})
 	}
 
@@ -274,4 +288,87 @@ func hasPermCode(perms []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// AccountImportPreview: POST /api/v1/tasks/account-import/preview
+// CSV header: name,username[,parent_id,rate_group,credit]
+func (a *App) AccountImportPreview(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "unreadable body")
+		return
+	}
+	var csvText string
+	var wrapper struct {
+		CSV string `json:"csv"`
+	}
+	if json.Unmarshal(body, &wrapper) == nil && wrapper.CSV != "" {
+		csvText = wrapper.CSV
+	} else {
+		csvText = string(body)
+	}
+	reader := csv.NewReader(strings.NewReader(csvText))
+	reader.TrimLeadingSpace = true
+	reader.FieldsPerRecord = -1
+	rows, err := reader.ReadAll()
+	if err != nil || len(rows) == 0 {
+		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "invalid CSV")
+		return
+	}
+	header := make([]string, len(rows[0]))
+	for i, h := range rows[0] {
+		header[i] = strings.ToLower(strings.TrimSpace(h))
+	}
+	col := func(name string) int {
+		for i, h := range header {
+			if h == name {
+				return i
+			}
+		}
+		return -1
+	}
+	if col("name") < 0 || col("username") < 0 {
+		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "CSV header must contain name,username")
+		return
+	}
+	type problem struct {
+		Line int    `json:"line"`
+		Why  string `json:"why"`
+	}
+	valid := []map[string]any{}
+	problems := []problem{}
+	for i, row := range rows[1:] {
+		lineNo := i + 2
+		if len(row) < 2 {
+			problems = append(problems, problem{lineNo, "column count mismatch"})
+			continue
+		}
+		name := strings.TrimSpace(row[col("name")])
+		user := strings.TrimSpace(row[col("username")])
+		if name == "" || user == "" {
+			problems = append(problems, problem{lineNo, "name and username required"})
+			continue
+		}
+		entry := map[string]any{"name": name, "username": user}
+		if c := col("parent_id"); c >= 0 && c < len(row) && strings.TrimSpace(row[c]) != "" {
+			entry["parent_id"] = strings.TrimSpace(row[c])
+		}
+		if c := col("rate_group"); c >= 0 && c < len(row) && strings.TrimSpace(row[c]) != "" {
+			entry["rate_group"] = strings.TrimSpace(row[c])
+		}
+		if c := col("credit"); c >= 0 && c < len(row) && strings.TrimSpace(row[c]) != "" {
+			var credit float64
+			if _, err := parsePrice(row[c], &credit); err != nil {
+				problems = append(problems, problem{lineNo, "bad credit"})
+				continue
+			}
+			entry["credit"] = credit
+		}
+		valid = append(valid, entry)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"total_rows": len(rows) - 1,
+		"valid":      valid,
+		"problems":   problems,
+	})
 }

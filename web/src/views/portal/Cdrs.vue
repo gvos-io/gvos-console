@@ -17,9 +17,13 @@
       <a-button type="primary" @click="reload">{{ t('common.search') }}</a-button>
     </template>
     <template #extra>
+      <a-button :type="live ? 'primary' : 'outline'" @click="toggleLive">
+        {{ live ? '停止直播' : 'CDR 直播' }}
+      </a-button>
       <a-button :disabled="!rows.length" @click="exportCsv">{{ t('common.exportCsv') }}</a-button>
       <a-button @click="reload">{{ t('common.refresh') }}</a-button>
     </template>
+    <a-alert v-if="live" type="info" style="margin-bottom: 12px">已连接话单直播流（WebSocket）</a-alert>
 
     <a-table v-if="rows.length" :data="filtered" :pagination="false" row-key="call_id" size="medium">
       <template #columns>
@@ -41,18 +45,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { portal, errText } from '@/api/portal'
 import PageShell from '@/components/PageShell.vue'
+import { useSession } from '@/store/session'
 
 const { t } = useI18n()
+const session = useSession()
 const rows = ref<Record<string, unknown>[]>([])
 const nextCursor = ref('')
 const loading = ref(false)
 const errorText = ref('')
 const dest = ref('')
+const live = ref(false)
+let ws: WebSocket | null = null
 
 const filtered = computed(() => {
   const q = dest.value.trim()
@@ -100,7 +108,40 @@ function exportCsv() {
   a.click()
 }
 
+function toggleLive() {
+  if (live.value) {
+    ws?.close()
+    ws = null
+    live.value = false
+    return
+  }
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  const url = `${proto}://${location.host}/api/v1/portal/cdr-stream?access_token=${encodeURIComponent(session.token)}`
+  ws = new WebSocket(url)
+  ws.onopen = () => {
+    live.value = true
+    Message.success('直播已连接')
+  }
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(String(ev.data)) as Record<string, unknown>
+      const data = (msg.data as Record<string, unknown>) || msg
+      rows.value = [data, ...rows.value].slice(0, 200)
+    } catch {
+      /* ignore non-json frames */
+    }
+  }
+  ws.onerror = () => Message.error('直播连接失败')
+  ws.onclose = () => {
+    live.value = false
+    ws = null
+  }
+}
+
 onMounted(() => load())
+onUnmounted(() => {
+  ws?.close()
+})
 </script>
 
 <style scoped>

@@ -187,6 +187,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'ops.system.read', title: '系统信息' },
       },
       {
+        path: 'approvals',
+        name: 'ops-approvals',
+        component: () => import('@/views/ops/Approvals.vue'),
+        meta: { permission: 'ops.accounts.topup', title: '审批 / 工单' },
+      },
+      {
         path: 'audit',
         name: 'ops-audit',
         component: () => import('@/views/ops/Audit.vue'),

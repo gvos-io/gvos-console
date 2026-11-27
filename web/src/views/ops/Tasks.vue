@@ -10,7 +10,8 @@
     >
       <template #toolbar>
         <a-button type="primary" @click="startExport" :loading="creating">新建 CDR 全量导出</a-button>
-        <a-button @click="openImport">CSV 导入费率</a-button>
+        <a-button @click="openImport('rate')">CSV 导入费率</a-button>
+        <a-button @click="openImport('account')">CSV 导入账户</a-button>
       </template>
       <template #extra>
         <a-button @click="load">刷新</a-button>
@@ -42,7 +43,7 @@
       </a-table>
     </PageShell>
 
-    <a-modal v-model:visible="importing" title="CSV 导入费率" :width="620" :footer="false">
+    <a-modal v-model:visible="importing" :title="importKind === 'account' ? 'CSV 导入账户' : 'CSV 导入费率'" :width="620" :footer="false">
       <a-steps :current="step" size="small" style="margin-bottom: 16px">
         <a-step description="粘贴 CSV">校验</a-step>
         <a-step description="核对行集">预览</a-step>
@@ -50,7 +51,11 @@
       </a-steps>
 
       <div v-if="step === 0">
-        <a-textarea v-model="csvText" :auto-size="{ minRows: 8, maxRows: 16 }" placeholder="prefix,price,init_dur,step_dur&#10;86,0.06,60,6" />
+        <a-textarea
+          v-model="csvText"
+          :auto-size="{ minRows: 8, maxRows: 16 }"
+          :placeholder="importKind === 'account' ? 'name,username,parent_id,rate_group,credit&#10;客户A,3001,,default,10' : 'prefix,price,init_dur,step_dur&#10;86,0.06,60,6'"
+        />
         <div class="modal-actions">
           <a-button type="primary" @click="preview">校验并预览</a-button>
         </div>
@@ -67,10 +72,17 @@
         </a-alert>
         <a-table :data="valid" :pagination="false" size="small" style="margin-bottom: 8px">
           <template #columns>
-            <a-table-column title="prefix" data-index="prefix" :width="120" />
-            <a-table-column title="price" data-index="price" :width="100" />
-            <a-table-column title="init_dur" data-index="init_dur" :width="100" />
-            <a-table-column title="step_dur" data-index="step_dur" :width="100" />
+            <template v-if="importKind === 'account'">
+              <a-table-column title="name" data-index="name" />
+              <a-table-column title="username" data-index="username" :width="120" />
+              <a-table-column title="credit" data-index="credit" :width="100" />
+            </template>
+            <template v-else>
+              <a-table-column title="prefix" data-index="prefix" :width="120" />
+              <a-table-column title="price" data-index="price" :width="100" />
+              <a-table-column title="init_dur" data-index="init_dur" :width="100" />
+              <a-table-column title="step_dur" data-index="step_dur" :width="100" />
+            </template>
           </template>
         </a-table>
         <div class="modal-actions">
@@ -80,7 +92,10 @@
       </div>
 
       <div v-else>
-        <a-alert type="warning">提交将<strong>整组替换</strong> core 费率表（{{ valid.length }} 条）。</a-alert>
+        <a-alert type="warning">
+          <template v-if="importKind === 'account'">将逐条创建 {{ valid.length }} 个账户（幂等 key 按任务行）。</template>
+          <template v-else>提交将<strong>整组替换</strong> core 费率表（{{ valid.length }} 条）。</template>
+        </a-alert>
         <div class="modal-actions">
           <a-button @click="step = 1">上一步</a-button>
           <a-button type="primary" status="warning" :loading="creating" @click="submitImport">确认导入</a-button>
@@ -111,6 +126,7 @@ const loading = ref(false)
 const errorText = ref('')
 const creating = ref(false)
 const importing = ref(false)
+const importKind = ref<'rate' | 'account'>('rate')
 const step = ref(0)
 const csvText = ref('')
 const valid = ref<Record<string, unknown>[]>([])
@@ -143,7 +159,8 @@ async function startExport() {
   }
 }
 
-function openImport() {
+function openImport(kind: 'rate' | 'account') {
+  importKind.value = kind
   step.value = 0
   csvText.value = ''
   valid.value = []
@@ -157,8 +174,9 @@ async function preview() {
     return
   }
   try {
+    const path = importKind.value === 'account' ? '/tasks/account-import/preview' : '/tasks/rate-import/preview'
     const { data } = await http.post<{ valid: Record<string, unknown>[]; problems: { line: number; why: string }[] }>(
-      '/tasks/rate-import/preview',
+      path,
       { csv: csvText.value },
     )
     valid.value = data.valid ?? []
@@ -176,7 +194,11 @@ async function preview() {
 async function submitImport() {
   creating.value = true
   try {
-    await http.post('/tasks', { type: 'rate_import', rates: valid.value })
+    if (importKind.value === 'account') {
+      await http.post('/tasks', { type: 'account_import', accounts: valid.value })
+    } else {
+      await http.post('/tasks', { type: 'rate_import', rates: valid.value })
+    }
     Message.success('导入任务已创建')
     importing.value = false
     await load()
