@@ -125,6 +125,10 @@ function toggleLive() {
   ws.onmessage = (ev) => {
     try {
       const msg = JSON.parse(String(ev.data)) as Record<string, unknown>
+      if (msg.ctrl) {
+        // Stream control frames (resume/dropped) carry no CDR row.
+        return
+      }
       const data = (msg.data as Record<string, unknown>) || msg
       rows.value = [data, ...rows.value].slice(0, 200)
     } catch {
