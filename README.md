@@ -6,6 +6,8 @@ gvos 的管理与运营平台（Web 控制台）。
 
 ## 概览
 
+![gvos-console 架构边界](docs/images/console-boundary.svg)
+
 | | |
 |---|---|
 | 运营台 `/ops` | 账户/充值、费率、网关、CDR、录音、风控、黑名单、IP 准入、报表、Webhook、AXB、API Key、操作员、审计 |

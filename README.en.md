@@ -6,6 +6,8 @@ The management & operations platform (web console) for gvos.
 
 ## Overview
 
+![gvos-console architecture boundary](docs/images/console-boundary.svg)
+
 | | |
 |---|---|
 | Ops console `/ops` | Accounts/top-up, rates, gateways, CDRs, recording, risk rules, blocklist, IP allowlist, reports, webhooks, AXB, API keys, operators, audit |
@@ -43,4 +45,4 @@ python test/loop_tests.py          # 17 domains × 10 rounds (needs the local st
 
 ## Docs
 
-[PRD](docs/PRD.md) · [Functional spec](docs/functional-spec.md) · [Tech design](docs/tech-design.md) · [Data model](docs/data-model.md) · [Data structures](docs/data-structures.md) · [Sequences](docs/sequences.md) · [Implementation status](docs/implementation-status.md) · [Gaps](docs/gaps.md) · [AGENTS.md](AGENTS.md)
+[ADR (domain boundary)](docs/adr/0002-console-core-domain-boundary.md) · [PRD](docs/PRD.md) · [Functional spec](docs/functional-spec.md) · [Tech design](docs/tech-design.md) · [Data model](docs/data-model.md) · [Data structures](docs/data-structures.md) · [Sequences](docs/sequences.md) · [Implementation status](docs/implementation-status.md) · [Gaps](docs/gaps.md) · [AGENTS.md](AGENTS.md)
