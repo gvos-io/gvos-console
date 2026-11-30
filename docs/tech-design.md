@@ -21,36 +21,10 @@
 
 ## 2. 总体架构
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  Browser                                                 │
-│  web/  Vue3 + TS + Vite + Arco Design Pro                │
-│   · /ops/*   运营台                                      │
-│   · /portal/* 租户台                                     │
-└───────────────────────┬─────────────────────────────────┘
-                        │ HTTPS + JWT (Authorization: Bearer)
-                        ▼
-┌─────────────────────────────────────────────────────────┐
-│  api/  console-api  (Go 1.22+, net/http 推荐或 Gin)      │
-│  ┌─────────┐ ┌──────┐ ┌───────┐ ┌─────────────────────┐ │
-│  │ auth    │ │ rbac │ │ audit │ │ bff (core client)   │ │
-│  └────┬────┘ └──┬───┘ └───┬───┘ └──────────┬──────────┘ │
-│       │         │         │                │            │
-│  ┌────▼─────────▼─────────▼────┐           │            │
-│  │ store (PG) + cache (Redis*) │           │            │
-│  └─────────────────────────────┘           │            │
-└───────────┬────────────────────────────────┼────────────┘
-            │                                │
-            │ console 自有库                  │ Bearer API Key
-            ▼                                ▼
-     PostgreSQL (console)              gvos-core :8080
-                                       /v1/admin|tenant|stats
-                                       /openapi.json
-                                       /v1/recording/...
-                            (P2 可选) NATS 只读订阅 gvos.>
-```
+![gvos-console 总体架构](images/console-tech-arch.svg)
 
-\* Redis：**MVP 可选**；P1 异步任务/会话热数据建议启用。见 [data-model.md](data-model.md)。
+\* Redis：**MVP 可选**；P1 异步任务/会话热数据建议启用。见 [data-model.md](data-model.md)。  
+边界语义见 README 配图 [console-boundary.svg](images/console-boundary.svg)；改图源在 `gvos-io.github.io/diagrams/src/zh/console-tech-arch.mmd`。
 
 ---
 
