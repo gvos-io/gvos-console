@@ -1,13 +1,14 @@
 ﻿<template>
   <div>
-    <PageShell :title="t('menu.webhooks')" :loading="false">
-      <a-tabs v-model:active-key="tab">
+    <PageShell :title="t('menu.webhooks')" :subtitle="t('webhooks.urlHint')" :loading="false">
+      <a-tabs v-model:active-key="tab" type="rounded">
         <a-tab-pane key="subs" :title="t('webhooks.subsTab')">
           <div class="toolbar">
+            <span class="spacer" />
+            <a-button @click="load">{{ t('common.refresh') }}</a-button>
             <a-button v-if="can('ops.webhooks.write')" type="primary" @click="creating = true">
               {{ t('common.create') }}
             </a-button>
-            <a-button @click="load">{{ t('common.refresh') }}</a-button>
           </div>
           <a-spin :loading="loading" style="width: 100%; display: block">
             <a-table v-if="hooks.length" :data="hooks" :pagination="false" row-key="id" size="medium">
@@ -44,6 +45,7 @@
           <div class="toolbar">
             <a-input v-model="deliverySubId" placeholder="subscription id" style="width: 240px" allow-clear />
             <a-button type="primary" @click="loadDeliveries">{{ t('common.search') }}</a-button>
+            <span class="spacer" />
             <a-button @click="loadDeliveries">{{ t('common.refresh') }}</a-button>
           </div>
           <a-spin :loading="delivLoading" style="width: 100%; display: block">
@@ -231,8 +233,11 @@ onMounted(load)
 <style scoped>
 .toolbar {
   display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin: 4px 0 16px;
   flex-wrap: wrap;
+  align-items: center;
 }
+.spacer { flex: 1; min-width: 8px; }
+:deep(.arco-tabs-content) { padding-top: 8px; }
 </style>

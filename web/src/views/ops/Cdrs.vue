@@ -1,6 +1,6 @@
 ﻿<template>
   <PageShell
-    title="话单查询"
+    :title="t('menu.cdrs')"
     :loading="loading"
     :empty="!loading && !rows.length"
     :error="errorText"
@@ -238,11 +238,11 @@ onMounted(() => load())
 
 <style scoped>
 .pager {
-  margin-top: 12px;
+  margin-top: 14px;
   display: flex;
   justify-content: center;
 }
 .end {
-  color: var(--color-text-3);
+  color: var(--gvos-muted);
 }
 </style>

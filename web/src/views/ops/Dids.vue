@@ -1,6 +1,7 @@
 <template>
   <PageShell
-    title="DID 入局号码"
+    :title="t('menu.dids')"
+    :subtitle="t('dids.count', { n: rows.length })"
     :loading="loading"
     :empty="!loading && !rows.length"
     empty-text="暂无 DID"
@@ -8,8 +9,7 @@
     @clear-error="errorText = ''"
   >
     <template #toolbar>
-      <span class="meta">{{ t('dids.count', { n: rows.length }) }}</span>
-      <a-alert type="info" banner style="flex: 1; min-width: 220px">
+      <a-alert type="info" class="hint-alert">
         {{ t('dids.hint') }}
       </a-alert>
     </template>
@@ -183,9 +183,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.meta {
-  color: var(--color-text-3);
-  font-size: 13px;
-  white-space: nowrap;
+.hint-alert {
+  width: 100%;
+  border-radius: 12px;
 }
 </style>

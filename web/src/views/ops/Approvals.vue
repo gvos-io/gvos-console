@@ -5,7 +5,7 @@
     :error="errorText"
     @clear-error="errorText = ''"
   >
-    <a-tabs v-model:active-key="tab" @change="onTabChange">
+    <a-tabs v-model:active-key="tab" type="rounded" @change="onTabChange">
       <a-tab-pane key="approvals" :title="t('approvals.topupTab')">
         <div class="toolbar">
           <a-select v-model="status" style="width: 140px" @change="loadApprovals">
@@ -14,8 +14,9 @@
             <a-option value="rejected">rejected</a-option>
             <a-option value="">{{ t('approvals.all') }}</a-option>
           </a-select>
-          <a-button type="primary" @click="showCreate = true">{{ t('approvals.createApproval') }}</a-button>
+          <span class="spacer" />
           <a-button @click="loadApprovals">{{ t('common.refresh') }}</a-button>
+          <a-button type="primary" @click="showCreate = true">{{ t('approvals.createApproval') }}</a-button>
         </div>
         <a-table :data="approvals" :pagination="false" row-key="id" size="medium">
           <template #columns>
@@ -66,8 +67,9 @@
             @press-enter="loadTickets"
             @clear="loadTickets"
           />
-          <a-button type="primary" @click="showTicket = true">{{ t('approvals.createTicket') }}</a-button>
+          <span class="spacer" />
           <a-button @click="loadTickets">{{ t('common.refresh') }}</a-button>
+          <a-button type="primary" @click="showTicket = true">{{ t('approvals.createTicket') }}</a-button>
         </div>
         <a-table :data="tickets" :pagination="false" row-key="id" size="medium">
           <template #columns>
@@ -321,5 +323,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+.toolbar {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.spacer { flex: 1; min-width: 8px; }
+:deep(.arco-tabs-content) { padding-top: 8px; }
+:deep(a) { color: var(--gvos-brand); text-decoration: none; }
+:deep(a:hover) { text-decoration: underline; }
 </style>

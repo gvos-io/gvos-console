@@ -80,9 +80,10 @@ onMounted(load)
 <style scoped>
 .raw {
   margin: 0;
-  padding: 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
   font-size: 12px;
   overflow: auto;
   max-height: 420px;

@@ -1,6 +1,6 @@
 <template>
   <a-card :title="t('portal.settingsTitle')">
-    <a-descriptions :column="1" bordered size="large">
+    <a-descriptions :column="1" bordered size="large" class="profile">
       <a-descriptions-item :label="t('users.username')">{{ session.user?.username || '—' }}</a-descriptions-item>
       <a-descriptions-item :label="t('users.displayName')">{{ session.user?.display_name || '—' }}</a-descriptions-item>
       <a-descriptions-item :label="t('users.tenant')">{{ session.user?.tenant_id || '—' }}</a-descriptions-item>
@@ -9,7 +9,7 @@
 
     <a-divider />
 
-    <a-form :model="{}" layout="vertical" style="max-width: 360px">
+    <a-form :model="{}" layout="vertical" class="prefs">
       <a-form-item :label="t('portal.locale')">
         <a-radio-group :model-value="locale" @update:model-value="onLocale">
           <a-radio value="zh-CN">中文</a-radio>
@@ -17,7 +17,7 @@
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="t('portal.brandNote')">
-        <a-typography-text type="secondary">{{ brandName }}</a-typography-text>
+        <div class="gvos-soft-box">{{ brandName }}</div>
       </a-form-item>
     </a-form>
   </a-card>
@@ -40,3 +40,12 @@ function onLocale(v: string | number | boolean) {
   setLocale(String(v) as Locale)
 }
 </script>
+
+<style scoped>
+.profile {
+  max-width: 640px;
+}
+.prefs {
+  max-width: 420px;
+}
+</style>

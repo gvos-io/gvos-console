@@ -1,6 +1,7 @@
 ﻿<template>
   <PageShell
     :title="t('menu.alerts')"
+    :subtitle="t('alerts.pageHint')"
     :loading="loading"
     :empty="!loading && !alerts.length"
     :empty-text="t('common.empty')"
@@ -20,6 +21,9 @@
         <a-option value="info">info</a-option>
       </a-select>
       <a-button type="primary" @click="load">{{ t('common.query') }}</a-button>
+    </template>
+    <template #extra>
+      <a-button @click="load">{{ t('common.refresh') }}</a-button>
     </template>
 
     <a-table v-if="alerts.length" :data="alerts" :pagination="false" row-key="id" size="medium">

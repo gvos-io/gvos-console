@@ -9,8 +9,8 @@
       @clear-error="errorText = ''"
     >
       <template #extra>
-        <a-button type="primary" @click="creating = true">{{ t('axb.create') }}</a-button>
         <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('axb.create') }}</a-button>
       </template>
 
       <a-table v-if="binds.length" :data="binds" :pagination="false" row-key="id" size="medium">

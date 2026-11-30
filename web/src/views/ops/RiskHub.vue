@@ -1,8 +1,11 @@
 <template>
-  <div class="risk-hub">
-    <a-tabs :active-key="active" type="rounded" @change="onTab">
-      <a-tab-pane v-for="tab in tabs" :key="tab.key" :title="tab.title" />
-    </a-tabs>
+  <div class="risk-hub gvos-stack">
+    <div>
+      <div class="page-kicker">{{ t('menu.gRisk') }}</div>
+      <a-tabs :active-key="active" type="rounded" @change="onTab">
+        <a-tab-pane v-for="tab in tabs" :key="tab.key" :title="tab.title" />
+      </a-tabs>
+    </div>
     <router-view />
   </div>
 </template>
@@ -49,7 +52,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.risk-hub :deep(.arco-tabs) {
-  margin-bottom: 12px;
+.page-kicker {
+  font-size: 12px;
+  color: var(--gvos-muted);
+  margin-bottom: 10px;
 }
 </style>

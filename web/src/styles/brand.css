@@ -1,14 +1,69 @@
-/* Brand tokens — overridable via window.__GVOS_BRAND_THEME__ later.
-   Keep flat; no gradients. Density tuned for ops console. */
+/* Soft SaaS theme — pale sage sidebar, warm canvas, generous radius.
+   Brand green stays #0f6e56; override via window.__GVOS_BRAND_THEME__ later. */
+
 :root {
   --gvos-brand: #0f6e56;
   --gvos-brand-soft: #e6f4ef;
-  --gvos-content-pad: 16px;
-  --gvos-radius: 6px;
+  --gvos-brand-muted: #5b8f7c;
+  --gvos-sage: #e8f0ec;
+  --gvos-sage-deep: #d7e6df;
+  --gvos-canvas: #f7f5f2;
+  --gvos-surface: #ffffff;
+  --gvos-ink: #1c2b24;
+  --gvos-muted: #6b7a72;
+  --gvos-line: #e4ebe6;
+  --gvos-radius: 16px;
+  --gvos-radius-sm: 10px;
+  --gvos-content-pad: 28px;
+  --gvos-sidebar-w: 248px;
+  --gvos-shadow: 0 1px 2px rgba(28, 43, 36, 0.04), 0 8px 24px rgba(28, 43, 36, 0.04);
+
+  /* Arco primary → brand green (RGB channels) */
+  --primary-6: 15, 110, 86;
+  --primary-5: 36, 128, 105;
+  --primary-7: 12, 92, 72;
+  --primary-4: 74, 148, 128;
+  --primary-3: 132, 186, 170;
+  --primary-2: 186, 220, 210;
+  --primary-1: 230, 244, 239;
+
+  --color-text-1: var(--gvos-ink);
+  --color-text-2: #3d4f46;
+  --color-text-3: var(--gvos-muted);
+  --color-border-1: #eef2ef;
+  --color-border-2: var(--gvos-line);
+  --color-border-3: #d5dfd9;
+  --color-fill-1: #fafbfa;
+  --color-fill-2: var(--gvos-canvas);
+  --color-fill-3: #eef2ef;
+  --color-bg-1: var(--gvos-canvas);
+  --color-bg-2: var(--gvos-surface);
+  --color-bg-5: var(--gvos-surface);
+  --border-radius-small: 8px;
+  --border-radius-medium: 10px;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
 }
 
 body {
   font-feature-settings: 'tnum' 1;
+  color: var(--gvos-ink);
+  background: var(--gvos-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Soft surfaces everywhere in console ---------- */
+
+.ops-content,
+.portal-content,
+.login-page,
+.center-page {
+  --soft-scope: 1;
 }
 
 .ops-content,
@@ -16,12 +71,271 @@ body {
   padding: var(--gvos-content-pad) !important;
 }
 
+.ops-content .arco-card,
+.portal-content .arco-card,
+.login-page .arco-card,
+.center-page .arco-card {
+  border-radius: var(--gvos-radius) !important;
+  border: 1px solid var(--gvos-line) !important;
+  box-shadow: var(--gvos-shadow);
+  background: var(--gvos-surface);
+}
+
+.ops-content .arco-card-header,
+.portal-content .arco-card-header {
+  border-bottom-color: var(--gvos-line) !important;
+  padding: 18px 22px !important;
+  min-height: 56px;
+}
+
+.ops-content .arco-card-body,
+.portal-content .arco-card-body {
+  padding: 18px 22px 22px !important;
+}
+
+/* Nested cards: quieter so lists don't stack heavy chrome */
+.ops-content .arco-card .arco-card,
+.portal-content .arco-card .arco-card {
+  box-shadow: none;
+  border-radius: var(--gvos-radius-sm) !important;
+}
+
+.ops-content .arco-table-th,
+.portal-content .arco-table-th {
+  background: #fafbfa !important;
+  color: var(--gvos-muted) !important;
+  font-weight: 500 !important;
+  border-bottom-color: var(--gvos-line) !important;
+}
+
+.ops-content .arco-table-td,
+.portal-content .arco-table-td {
+  border-bottom-color: var(--gvos-line) !important;
+}
+
+.ops-content .arco-table-tr:hover .arco-table-td,
+.portal-content .arco-table-tr:hover .arco-table-td {
+  background: #f7faf8 !important;
+}
+
+.ops-content .arco-table-border .arco-table-container,
+.portal-content .arco-table-border .arco-table-container,
+.ops-content .arco-table-border-cell .arco-table-container,
+.portal-content .arco-table-border-cell .arco-table-container {
+  border-radius: var(--gvos-radius-sm);
+  overflow: hidden;
+}
+
+.ops-content .arco-btn,
+.portal-content .arco-btn,
+.login-page .arco-btn {
+  border-radius: 10px !important;
+}
+
+.ops-content .arco-btn-primary,
+.portal-content .arco-btn-primary,
+.login-page .arco-btn-primary {
+  background: var(--gvos-brand) !important;
+  border-color: var(--gvos-brand) !important;
+}
+
+.ops-content .arco-btn-primary:hover,
+.portal-content .arco-btn-primary:hover,
+.login-page .arco-btn-primary:hover {
+  background: rgb(var(--primary-5)) !important;
+  border-color: rgb(var(--primary-5)) !important;
+}
+
+.ops-content .arco-btn-outline,
+.portal-content .arco-btn-outline {
+  border-color: var(--gvos-line) !important;
+  color: var(--gvos-ink) !important;
+}
+
+.ops-content .arco-btn-outline:hover,
+.portal-content .arco-btn-outline:hover {
+  border-color: var(--gvos-brand-muted) !important;
+  color: var(--gvos-brand) !important;
+  background: var(--gvos-brand-soft) !important;
+}
+
+.ops-content .arco-input-wrapper,
+.portal-content .arco-input-wrapper,
+.login-page .arco-input-wrapper,
+.ops-content .arco-textarea-wrapper,
+.portal-content .arco-textarea-wrapper,
+.ops-content .arco-select-view-single,
+.portal-content .arco-select-view-single,
+.ops-content .arco-select-view-multiple,
+.portal-content .arco-select-view-multiple,
+.ops-content .arco-picker,
+.portal-content .arco-picker,
+.ops-content .arco-input-number,
+.portal-content .arco-input-number,
+.ops-content .arco-input-search,
+.portal-content .arco-input-search {
+  border-radius: 10px !important;
+  border-color: var(--gvos-line) !important;
+  background: #fff !important;
+}
+
+.ops-content .arco-input-wrapper:focus-within,
+.portal-content .arco-input-wrapper:focus-within,
+.login-page .arco-input-wrapper:focus-within,
+.ops-content .arco-textarea-wrapper:focus-within,
+.portal-content .arco-textarea-wrapper:focus-within,
+.ops-content .arco-select-view-single.arco-select-view-focus,
+.portal-content .arco-select-view-single.arco-select-view-focus {
+  border-color: var(--gvos-brand) !important;
+  box-shadow: 0 0 0 3px rgba(15, 110, 86, 0.12) !important;
+}
+
+.ops-content .arco-tabs-nav-type-rounded .arco-tabs-tab,
+.portal-content .arco-tabs-nav-type-rounded .arco-tabs-tab,
+.ops-content .arco-tabs-nav-type-capsule .arco-tabs-tab,
+.portal-content .arco-tabs-nav-type-capsule .arco-tabs-tab {
+  border-radius: 999px !important;
+}
+
+.ops-content .arco-tabs-nav-type-rounded .arco-tabs-tab-active,
+.portal-content .arco-tabs-nav-type-rounded .arco-tabs-tab-active,
+.ops-content .arco-tabs-nav-type-capsule .arco-tabs-tab-active,
+.portal-content .arco-tabs-nav-type-capsule .arco-tabs-tab-active {
+  background: var(--gvos-brand-soft) !important;
+  color: var(--gvos-brand) !important;
+}
+
+.ops-content .arco-tag,
+.portal-content .arco-tag {
+  border-radius: 999px !important;
+}
+
+.ops-content .arco-alert,
+.portal-content .arco-alert {
+  border-radius: 12px !important;
+}
+
+.ops-content .arco-descriptions-border .arco-descriptions-item-label,
+.portal-content .arco-descriptions-border .arco-descriptions-item-label,
+.ops-content .arco-descriptions-border .arco-descriptions-item-value,
+.portal-content .arco-descriptions-border .arco-descriptions-item-value {
+  border-color: var(--gvos-line) !important;
+}
+
+.ops-content .arco-descriptions-border .arco-descriptions-item-label,
+.portal-content .arco-descriptions-border .arco-descriptions-item-label {
+  background: #fafbfa !important;
+  color: var(--gvos-muted) !important;
+}
+
+.ops-content .arco-empty,
+.portal-content .arco-empty {
+  padding: 36px 16px;
+}
+
+.ops-content .arco-pagination,
+.portal-content .arco-pagination {
+  margin-top: 4px;
+}
+
+.arco-drawer .arco-drawer-header,
+.arco-modal .arco-modal-header {
+  border-bottom-color: var(--gvos-line) !important;
+}
+
+.arco-drawer .arco-drawer-body,
+.arco-modal .arco-modal-body {
+  background: var(--gvos-canvas);
+}
+
+.arco-modal .arco-modal-content,
+.arco-drawer .arco-drawer-content {
+  border-radius: 16px !important;
+}
+
+.arco-dropdown-list-wrapper {
+  border-radius: 12px !important;
+}
+
 .brand .tag {
   background: var(--gvos-brand-soft) !important;
   color: var(--gvos-brand) !important;
 }
 
-.login-page .brand {
+/* Shared soft building blocks for pages that don't use PageShell */
+.gvos-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gvos-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.gvos-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .gvos-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gvos-kpi {
+  background: var(--gvos-surface);
+  border: 1px solid var(--gvos-line);
+  border-radius: var(--gvos-radius);
+  box-shadow: var(--gvos-shadow);
+  padding: 18px 20px;
+}
+
+.gvos-kpi .label {
+  font-size: 13px;
+  color: var(--gvos-muted);
+  margin-bottom: 8px;
+}
+
+.gvos-kpi .value {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--gvos-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.gvos-kpi .value.brand {
   color: var(--gvos-brand);
-  letter-spacing: 0.02em;
+}
+
+.gvos-kpi .value.sm {
+  font-size: 20px;
+}
+
+.gvos-soft-box {
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.gvos-hint {
+  color: var(--gvos-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gvos-pager {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
 }

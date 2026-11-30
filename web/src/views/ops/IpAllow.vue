@@ -9,14 +9,14 @@
       @clear-error="errorText = ''"
     >
       <template #toolbar>
-        <a-alert type="warning" banner style="flex: 1; min-width: 200px">
+        <a-alert type="warning" class="warn">
           {{ t('ipallow.denyWarning') }}
         </a-alert>
       </template>
       <template #extra>
-        <a-button type="primary" @click="creating = true">{{ t('ipallow.addRule') }}</a-button>
-        <a-button status="danger" :disabled="!rules.length" @click="clearAll">{{ t('ipallow.clearAll') }}</a-button>
         <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button status="danger" :disabled="!rules.length" @click="clearAll">{{ t('ipallow.clearAll') }}</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('ipallow.addRule') }}</a-button>
       </template>
 
       <a-table v-if="rules.length" :data="rules" :pagination="false" row-key="id" size="medium">
@@ -156,3 +156,10 @@ function clearAll() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.warn {
+  width: 100%;
+  border-radius: 12px;
+}
+</style>

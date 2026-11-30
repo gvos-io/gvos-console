@@ -1,10 +1,19 @@
 ﻿<template>
-  <a-card :title="t('menu.riskRules')">
-    <div class="toolbar">
-      <a-button type="primary" status="danger" @click="openEdit">{{ t('risk.editRules') }}</a-button>
-      <span class="hint">{{ t('configDiff.replaceHint') }}</span>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      :title="t('menu.riskRules')"
+      :subtitle="t('configDiff.replaceHint')"
+      :loading="loading"
+      :empty="!loading && !rules.length"
+      :empty-text="t('configDiff.emptyRules')"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #extra>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button type="primary" status="danger" @click="openEdit">{{ t('risk.editRules') }}</a-button>
+      </template>
+
       <a-table v-if="rules.length" :data="rules" :pagination="false" row-key="index" size="medium">
         <template #columns>
           <a-table-column title="#" :width="60">
@@ -17,8 +26,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else :description="t('configDiff.emptyRules')" />
-    </a-spin>
+    </PageShell>
 
     <a-modal
       v-model:visible="editing"
@@ -35,7 +43,7 @@
       <a-textarea v-model="jsonText" :auto-size="{ minRows: 8, maxRows: 18 }" @change="onEdit" />
       <a-button style="margin-top: 8px" @click="computeDiff">{{ t('common.computeDiff') }}</a-button>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -43,6 +51,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
+import PageShell from '@/components/PageShell.vue'
 import ConfigReplaceDiff from '@/components/ConfigReplaceDiff.vue'
 import { diffKeyedArrays, type ConfigDiffResult } from '@/utils/configDiff'
 
@@ -53,6 +62,7 @@ const { t } = useI18n()
 
 const rules = ref<Record<string, unknown>[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const editing = ref(false)
 const jsonText = ref('[]')
 const parseError = ref('')
@@ -60,11 +70,13 @@ const diff = ref<ConfigDiffResult | null>(null)
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const result = await api.riskRules()
     rules.value = (result.items ?? []) as Record<string, unknown>[]
   } catch (err) {
-    Message.error(errText(err))
+    errorText.value = errText(err)
+    Message.error(errorText.value)
   } finally {
     loading.value = false
   }
@@ -123,7 +135,9 @@ onMounted(load)
 </script>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.hint { color: var(--color-text-3); font-size: 12px; }
-.rule-json { font-size: 12px; word-break: break-all; }
+.rule-json {
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--gvos-ink);
+}
 </style>

@@ -12,8 +12,8 @@
         <span class="hint">{{ t('keys.onceWarning') }}</span>
       </template>
       <template #extra>
-        <a-button type="primary" @click="creating = true">{{ t('keys.create') }}</a-button>
         <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button type="primary" @click="creating = true">{{ t('keys.create') }}</a-button>
       </template>
 
       <a-table v-if="keys.length" :data="keys" :pagination="false" row-key="prefix" size="medium">
@@ -127,14 +127,15 @@ onMounted(load)
 </script>
 
 <style scoped>
-.hint { color: var(--color-text-3); font-size: 12px; }
+.hint { color: var(--gvos-muted); font-size: 12px; }
 .key-box {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
   word-break: break-all;
 }
 </style>

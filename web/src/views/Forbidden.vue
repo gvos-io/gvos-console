@@ -1,5 +1,5 @@
 <template>
-  <div class="center">
+  <div class="center-page">
     <a-result status="403" :title="t('error.FORBIDDEN')" :subtitle="t('forbidden.hint')">
       <template #extra>
         <a-space>
@@ -30,11 +30,12 @@ function goBack() {
 </script>
 
 <style scoped>
-.center {
+.center-page {
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 32px;
+  background: var(--gvos-canvas);
 }
 </style>

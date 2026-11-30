@@ -1,6 +1,6 @@
 ﻿<template>
-  <div class="hub">
-    <div class="hub-nav">
+  <div class="hub gvos-stack">
+    <div class="hub-nav gvos-toolbar">
       <a-button type="text" @click="router.push('/ops/accounts')">{{ t('accountHub.backList') }}</a-button>
       <a-space>
         <a-button size="small" @click="load">{{ t('common.refresh') }}</a-button>
@@ -41,34 +41,26 @@
       <a-alert v-if="loadError" type="error" :title="loadError" style="margin-bottom: 12px" />
 
       <template v-if="account">
-        <a-grid :cols="{ xs: 1, sm: 2, md: 4 }" :col-gap="12" :row-gap="12" class="kpi">
-          <a-grid-item>
-            <a-card>
-              <div class="kpi-label">{{ t('accounts.credit') }}</div>
-              <div class="kpi-value">{{ account.credit ?? '—' }}</div>
-            </a-card>
-          </a-grid-item>
-          <a-grid-item>
-            <a-card>
-              <div class="kpi-label">{{ t('accounts.type') }}</div>
-              <div class="kpi-value sm">{{ account.postpaid ? t('accounts.postpaid') : t('accounts.prepaid') }}</div>
-            </a-card>
-          </a-grid-item>
-          <a-grid-item>
-            <a-card>
-              <div class="kpi-label">{{ t('accounts.rateGroup') }}</div>
-              <div class="kpi-value sm">{{ account.rate_group ?? '—' }}</div>
-            </a-card>
-          </a-grid-item>
-          <a-grid-item>
-            <a-card>
-              <div class="kpi-label">{{ t('accountHub.recentCdrs') }}</div>
-              <div class="kpi-value">{{ cdrs.length }}</div>
-            </a-card>
-          </a-grid-item>
-        </a-grid>
+        <div class="gvos-kpi-grid">
+          <div class="gvos-kpi">
+            <div class="label">{{ t('accounts.credit') }}</div>
+            <div class="value brand">{{ account.credit ?? '—' }}</div>
+          </div>
+          <div class="gvos-kpi">
+            <div class="label">{{ t('accounts.type') }}</div>
+            <div class="value sm">{{ account.postpaid ? t('accounts.postpaid') : t('accounts.prepaid') }}</div>
+          </div>
+          <div class="gvos-kpi">
+            <div class="label">{{ t('accounts.rateGroup') }}</div>
+            <div class="value sm">{{ account.rate_group ?? '—' }}</div>
+          </div>
+          <div class="gvos-kpi">
+            <div class="label">{{ t('accountHub.recentCdrs') }}</div>
+            <div class="value">{{ cdrs.length }}</div>
+          </div>
+        </div>
 
-        <a-card :title="t('accountHub.profile')" style="margin-top: 12px">
+        <a-card :title="t('accountHub.profile')">
           <a-descriptions :column="{ xs: 1, sm: 2, md: 3 }" bordered size="medium">
             <a-descriptions-item label="账户 ID">{{ account.id }}</a-descriptions-item>
             <a-descriptions-item label="名称">{{ account.name }}</a-descriptions-item>
@@ -78,8 +70,8 @@
           </a-descriptions>
         </a-card>
 
-        <a-card style="margin-top: 12px">
-          <a-tabs v-model:active-key="tab">
+        <a-card>
+          <a-tabs v-model:active-key="tab" type="rounded">
             <a-tab-pane key="cdrs" :title="t('accountHub.recentCdrs')">
               <a-alert v-if="cdrsError" type="warning" style="margin-bottom: 8px">
                 {{ t('accountHub.cdrsUnavailable') }}：{{ cdrsError }}
@@ -383,32 +375,12 @@ onMounted(load)
 </script>
 
 <style scoped>
-.hub-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.kpi-label {
-  color: var(--color-text-3);
-  font-size: 13px;
-  margin-bottom: 4px;
-}
-.kpi-value {
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--color-text-1);
-}
-.kpi-value.sm {
-  font-size: 20px;
-}
 .pkg-raw {
   margin: 0;
-  padding: 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
   font-size: 12px;
   overflow: auto;
   max-height: 360px;

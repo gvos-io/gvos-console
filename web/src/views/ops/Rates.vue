@@ -1,6 +1,7 @@
 ﻿<template>
   <PageShell
-    title="费率表"
+    :title="t('menu.rates')"
+    :subtitle="t('rates.count', { n: rates.length })"
     :loading="loading"
     :empty="!loading && !rates.length"
     empty-text="暂无费率"
@@ -8,8 +9,7 @@
     @clear-error="errorText = ''"
   >
     <template #toolbar>
-      <span class="meta">{{ t('rates.count', { n: rates.length }) }}</span>
-      <a-alert type="warning" banner style="flex: 1; min-width: 200px">
+      <a-alert type="warning" class="warn">
         {{ t('rates.replaceWarning') }}
       </a-alert>
     </template>
@@ -79,9 +79,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.meta {
-  color: var(--color-text-3);
-  font-size: 13px;
-  white-space: nowrap;
+.warn {
+  width: 100%;
+  border-radius: 12px;
 }
 </style>

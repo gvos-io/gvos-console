@@ -1,9 +1,18 @@
 ﻿<template>
-  <a-card :title="t('menu.users')">
-    <div class="toolbar">
-      <a-button type="primary" @click="openCreate">{{ t('users.create') }}</a-button>
-    </div>
-    <a-spin :loading="loading" style="width: 100%; display: block">
+  <div>
+    <PageShell
+      :title="t('menu.users')"
+      :loading="loading"
+      :empty="!loading && !users.length"
+      :empty-text="t('users.empty')"
+      :error="errorText"
+      @clear-error="errorText = ''"
+    >
+      <template #extra>
+        <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button type="primary" @click="openCreate">{{ t('users.create') }}</a-button>
+      </template>
+
       <a-table v-if="users.length" :data="users" :pagination="false" row-key="id" size="medium">
         <template #columns>
           <a-table-column :title="t('users.username')" data-index="username" :width="140" />
@@ -33,8 +42,7 @@
           </a-table-column>
         </template>
       </a-table>
-      <a-empty v-else :description="t('users.empty')" />
-    </a-spin>
+    </PageShell>
 
     <a-modal v-model:visible="creating" :title="t('users.createTitle')" @before-ok="create" unmount-on-close>
       <a-form :model="form" layout="vertical">
@@ -62,7 +70,7 @@
       <a-alert type="warning" style="margin-bottom: 12px">{{ t('users.tempOnceBody') }}</a-alert>
       <code class="temp-pw">{{ tempPassword }}</code>
     </a-modal>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -70,6 +78,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
+import PageShell from '@/components/PageShell.vue'
 
 const { t } = useI18n()
 
@@ -85,6 +94,7 @@ interface UserRow {
 const users = ref<UserRow[]>([])
 const roles = ref<{ code: string; name: string }[]>([])
 const loading = ref(false)
+const errorText = ref('')
 const creating = ref(false)
 const form = reactive({ username: '', password: '', displayName: '', roles: [] as string[], tenantId: '' })
 const resetting = ref(false)
@@ -100,6 +110,7 @@ function parseRoles(raw: string): string[] {
 
 async function load() {
   loading.value = true
+  errorText.value = ''
   try {
     const [u, r] = await Promise.all([
       http.get<{ items: UserRow[] }>('/users'),
@@ -108,7 +119,8 @@ async function load() {
     users.value = u.data.items ?? []
     roles.value = r.data.items ?? []
   } catch (err) {
-    Message.error(errText(err))
+    errorText.value = errText(err)
+    Message.error(errorText.value)
   } finally {
     loading.value = false
   }
@@ -166,12 +178,12 @@ onMounted(load)
 </script>
 
 <style scoped>
-.toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
 .temp-pw {
   display: block;
-  padding: 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
   font-size: 16px;
   text-align: center;
 }

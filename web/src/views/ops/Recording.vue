@@ -1,6 +1,6 @@
 ﻿<template>
-  <div class="rec-page">
-    <a-card :title="t('recording.globalSwitch')" style="margin-bottom: 16px">
+  <div class="rec-page gvos-stack">
+    <a-card :title="t('recording.globalSwitch')">
       <a-space size="large">
         <a-switch :model-value="enabled" :loading="toggling" @change="toggle">
           <template #checked>{{ t('recording.on') }}</template>
@@ -11,20 +11,20 @@
     </a-card>
 
     <a-card :title="t('recording.playback')">
-      <a-form :model="{}" layout="inline" style="margin-bottom: 12px">
+      <a-form :model="{}" layout="inline" class="search">
         <a-form-item :label="t('recording.callId')">
           <a-input v-model="callId" placeholder="输入通话 ID 查询录音轨" style="width: 280px" allow-clear />
         </a-form-item>
         <a-button type="primary" :loading="searching" @click="search">{{ t('recording.search') }}</a-button>
       </a-form>
-      <div v-if="tracks.length">
-        <a-space direction="vertical" fill style="width: 100%">
-          <div v-for="tr in tracks" :key="tr" class="track">
-            <span class="track-name">{{ tr }}</span>
-            <audio :src="recordingUrl(callId, tr)" controls preload="none" />
-            <a-button size="small" :href="recordingUrl(callId, tr)" :download="`rec-${callId}-${tr}`">{{ t('common.download') }}</a-button>
-          </div>
-        </a-space>
+      <div v-if="tracks.length" class="tracks">
+        <div v-for="tr in tracks" :key="tr" class="track">
+          <span class="track-name">{{ tr }}</span>
+          <audio :src="recordingUrl(callId, tr)" controls preload="none" />
+          <a-button size="small" :href="recordingUrl(callId, tr)" :download="`rec-${callId}-${tr}`">
+            {{ t('common.download') }}
+          </a-button>
+        </div>
       </div>
       <a-empty v-else-if="searched" :description="t('recording.noRecording')" />
     </a-card>
@@ -94,25 +94,41 @@ async function search() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  if (callId.value.trim()) search()
+})
 </script>
 
 <style scoped>
 .rec-page {
-  max-width: 720px;
+  max-width: 760px;
 }
 .hint {
-  color: var(--color-text-3);
+  color: var(--gvos-muted);
   font-size: 12px;
+  line-height: 1.45;
+}
+.search {
+  margin-bottom: 14px;
+}
+.tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .track {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
 }
 .track-name {
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   min-width: 80px;
 }
 </style>

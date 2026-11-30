@@ -1,21 +1,49 @@
 <template>
   <div class="login-page">
-    <div class="login-card">
-      <div class="brand">{{ brandName }}</div>
-      <div class="sub">{{ t('login.brandTag') }}</div>
-      <a-form :model="form" layout="vertical" @submit="onSubmit">
-        <a-form-item field="username" :label="t('login.username')">
-          <a-input v-model="form.username" :placeholder="t('login.username')" allow-clear />
-        </a-form-item>
-        <a-form-item field="password" :label="t('login.password')">
-          <a-input-password v-model="form.password" :placeholder="t('login.password')" allow-clear />
-        </a-form-item>
-        <a-button type="primary" html-type="submit" long :loading="loading">{{ t('common.login') }}</a-button>
-      </a-form>
-      <div class="locale-switch">
-        <a-button size="mini" type="text" @click="toggleLocale()">
-          {{ locale === 'zh-CN' ? 'English' : '中文' }}
-        </a-button>
+    <div class="login-stage">
+      <div class="intro">
+        <div class="brand-row">
+          <span class="mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="22" height="22">
+              <rect width="16" height="16" rx="4" fill="currentColor" />
+              <path
+                d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5"
+                stroke="#fff"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="brand">{{ brandName }}</span>
+        </div>
+        <h1>{{ t('login.heroTitle') }}</h1>
+        <p>{{ t('login.brandTag') }}</p>
+      </div>
+
+      <div class="login-card">
+        <h2>{{ t('common.login') }}</h2>
+        <p class="lead">{{ t('login.sharedEntry') }}</p>
+        <a-form :model="form" layout="vertical" @submit="onSubmit">
+          <a-form-item field="username" :label="t('login.username')">
+            <a-input v-model="form.username" :placeholder="t('login.username')" allow-clear size="large" />
+          </a-form-item>
+          <a-form-item field="password" :label="t('login.password')">
+            <a-input-password
+              v-model="form.password"
+              :placeholder="t('login.password')"
+              allow-clear
+              size="large"
+            />
+          </a-form-item>
+          <a-button type="primary" html-type="submit" long size="large" :loading="loading">
+            {{ t('common.login') }}
+          </a-button>
+        </a-form>
+        <div class="locale-switch">
+          <a-button size="mini" type="text" @click="toggleLocale()">
+            {{ locale === 'zh-CN' ? 'English' : '中文' }}
+          </a-button>
+        </div>
       </div>
     </div>
   </div>
@@ -50,7 +78,6 @@ async function onSubmit() {
   try {
     const result = await login(form.value.username, form.value.password)
     session.set(result.access_token, result.user, result.refresh_token)
-    // Tenant users land in the portal; ops users land in the console.
     const target = result.user.tenant_id ? '/portal/dashboard' : '/ops/dashboard'
     router.push((route.query.redirect as string) || target)
   } catch (err) {
@@ -67,27 +94,94 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-fill-2);
+  padding: 32px;
+  background: var(--gvos-canvas);
 }
-.login-card {
-  width: 360px;
-  padding: 36px 32px 20px;
-  background: var(--color-bg-2);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+
+.login-stage {
+  width: min(920px, 100%);
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 28px;
+  align-items: stretch;
 }
+
+@media (max-width: 800px) {
+  .login-stage {
+    grid-template-columns: 1fr;
+  }
+  .intro {
+    padding: 8px 4px 0;
+  }
+}
+
+.intro {
+  padding: 28px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gvos-brand);
+  margin-bottom: 22px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+}
+
 .brand {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  color: rgb(var(--primary-6));
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--gvos-ink);
+  letter-spacing: -0.01em;
 }
-.sub {
-  margin: 4px 0 24px;
-  color: var(--color-text-3);
+
+.intro h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--gvos-ink);
 }
+
+.intro p {
+  margin: 12px 0 0;
+  color: var(--gvos-muted);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 28em;
+}
+
+.login-card {
+  padding: 32px 28px 22px;
+  background: var(--gvos-surface);
+  border: 1px solid var(--gvos-line);
+  border-radius: 20px;
+  box-shadow: var(--gvos-shadow);
+}
+
+.login-card h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--gvos-ink);
+}
+
+.lead {
+  margin: 6px 0 22px;
+  color: var(--gvos-muted);
+  font-size: 13px;
+}
+
 .locale-switch {
-  margin-top: 12px;
+  margin-top: 14px;
   text-align: center;
 }
 </style>

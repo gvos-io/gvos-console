@@ -103,11 +103,11 @@ onMounted(() => load())
 
 <style scoped>
 .pager {
-  margin-top: 12px;
+  margin-top: 14px;
   display: flex;
   justify-content: center;
 }
 .end {
-  color: var(--color-text-3);
+  color: var(--gvos-muted);
 }
 </style>

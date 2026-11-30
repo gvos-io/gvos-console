@@ -1,35 +1,38 @@
 ﻿<template>
-  <a-card :title="t('menu.realtime')">
-    <template #extra>
-      <a-tag :color="connected ? 'green' : 'gray'">{{ connected ? t('realtime.connected') : t('realtime.disconnected') }}</a-tag>
-      <a-switch v-model="live" size="small" style="margin-left: 12px" />
-    </template>
+  <div class="rt gvos-stack">
+    <div class="gvos-toolbar">
+      <div>
+        <div class="page-kicker">{{ t('menu.gOverview') }}</div>
+        <h1 class="page-title">{{ t('menu.realtime') }}</h1>
+      </div>
+      <a-space>
+        <span class="status-pill" :class="{ on: connected }">
+          <i class="dot" />
+          {{ connected ? t('realtime.connected') : t('realtime.disconnected') }}
+        </span>
+        <a-switch v-model="live" size="small" />
+      </a-space>
+    </div>
 
-    <!-- Live stats cards from the SSE stats snapshots. -->
-    <a-grid :cols="4" :col-gap="16" :row-gap="16" style="margin-bottom: 16px">
-      <a-grid-item>
-        <a-card :title="t('dashboard.liveCalls')">
-          <div class="stat">{{ stats.live_calls ?? '—' }}</div>
-        </a-card>
-      </a-grid-item>
-      <a-grid-item>
-        <a-card :title="t('dashboard.cdrCount')">
-          <div class="stat">{{ stats.cdrs ?? '—' }}</div>
-        </a-card>
-      </a-grid-item>
-      <a-grid-item>
-        <a-card :title="t('dashboard.mode')">
-          <div class="stat small">{{ stats.mode ?? '—' }}</div>
-        </a-card>
-      </a-grid-item>
-      <a-grid-item>
-        <a-card :title="t('realtime.eventStream')">
-          <div class="stat">{{ eventCount }}</div>
-        </a-card>
-      </a-grid-item>
-    </a-grid>
+    <div class="gvos-kpi-grid">
+      <div class="gvos-kpi">
+        <div class="label">{{ t('dashboard.liveCalls') }}</div>
+        <div class="value brand">{{ stats.live_calls ?? '—' }}</div>
+      </div>
+      <div class="gvos-kpi">
+        <div class="label">{{ t('dashboard.cdrCount') }}</div>
+        <div class="value">{{ stats.cdrs ?? '—' }}</div>
+      </div>
+      <div class="gvos-kpi">
+        <div class="label">{{ t('dashboard.mode') }}</div>
+        <div class="value sm">{{ stats.mode ?? '—' }}</div>
+      </div>
+      <div class="gvos-kpi">
+        <div class="label">{{ t('realtime.eventStream') }}</div>
+        <div class="value">{{ eventCount }}</div>
+      </div>
+    </div>
 
-    <!-- Event feed: cdr / risk / admin_changed / alertmanager. -->
     <a-card :title="t('realtime.eventStreamHint')">
       <div class="feed">
         <div v-for="ev in feed" :key="ev.key" class="feed-row">
@@ -40,11 +43,11 @@
         <a-empty v-if="!feed.length" :description="t('realtime.waiting')" />
       </div>
     </a-card>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/store/session'
 
@@ -66,12 +69,8 @@ const feed = ref<{ key: number; kind: string; time: string; text: string }[]>([]
 let es: EventSource | null = null
 let feedSeq = 0
 
-const connectedLive = computed(() => connected.value && live.value)
-
 function connect() {
   if (es) return
-  // EventSource cannot set Authorization headers; the token rides as
-  // a query param on this read-only stream (short-lived 8h JWT).
   es = new EventSource(`/api/v1/ops/realtime/stream?access_token=${session.token}`)
   es.onopen = () => (connected.value = true)
   es.onerror = () => (connected.value = false)
@@ -113,7 +112,10 @@ function truncate(s: string): string {
 }
 
 function kindColor(kind: string): string {
-  return { cdr: 'arcoblue', risk: 'orangered', admin_changed: 'purple', recording: 'cyan', alertmanager: 'red' }[kind] ?? 'gray'
+  return (
+    { cdr: 'arcoblue', risk: 'orangered', admin_changed: 'green', recording: 'cyan', alertmanager: 'red' }[kind] ??
+    'gray'
+  )
 }
 
 watch(live, (v) => (v ? connect() : disconnect()))
@@ -122,10 +124,64 @@ onBeforeUnmount(disconnect)
 </script>
 
 <style scoped>
-.stat { font-size: 26px; font-weight: 600; }
-.stat.small { font-size: 18px; }
-.feed { max-height: 360px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
-.feed-row { display: flex; align-items: center; gap: 8px; }
-.time { color: var(--color-text-3); font-size: 12px; min-width: 72px; }
-.payload { font-size: 12px; word-break: break-all; }
+.page-kicker {
+  font-size: 12px;
+  color: var(--gvos-muted);
+  margin-bottom: 4px;
+}
+.page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--gvos-ink);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f0f0ee;
+  color: var(--gvos-muted);
+  font-size: 12px;
+}
+.status-pill.on {
+  background: var(--gvos-brand-soft);
+  color: var(--gvos-brand);
+}
+.status-pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.feed {
+  max-height: 420px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.feed-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f7faf8;
+}
+.time {
+  color: var(--gvos-muted);
+  font-size: 12px;
+  min-width: 72px;
+  padding-top: 2px;
+}
+.payload {
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--gvos-ink);
+  line-height: 1.45;
+}
 </style>

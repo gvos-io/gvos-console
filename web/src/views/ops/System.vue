@@ -110,12 +110,12 @@ onMounted(load)
 .section {
   margin: 0 0 12px;
   font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-2);
+  font-weight: 650;
+  color: var(--gvos-ink);
 }
 .hint {
   margin-left: 8px;
-  color: var(--color-text-3);
+  color: var(--gvos-muted);
   font-size: 12px;
 }
 </style>

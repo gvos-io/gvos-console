@@ -131,11 +131,12 @@ onMounted(load)
 
 <style scoped>
 .nav {
-  margin: -4px 0 8px;
+  margin: 0 0 12px;
 }
 .hint {
   margin-top: 8px;
-  color: var(--color-text-3);
+  color: var(--gvos-muted);
   font-size: 12px;
+  line-height: 1.45;
 }
 </style>

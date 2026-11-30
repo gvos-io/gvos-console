@@ -1,6 +1,7 @@
 ﻿<template>
   <PageShell
-    title="网关列表"
+    :title="t('menu.gateways')"
+    :subtitle="t('gateways.count', { n: gws.length })"
     :loading="loading"
     :empty="!loading && !gws.length"
     empty-text="暂无网关"
@@ -8,8 +9,7 @@
     @clear-error="errorText = ''"
   >
     <template #toolbar>
-      <span class="meta">{{ t('gateways.count', { n: gws.length }) }}</span>
-      <a-alert type="warning" banner style="flex: 1; min-width: 200px">
+      <a-alert type="warning" class="warn">
         {{ t('gateways.replaceWarning') }}
       </a-alert>
     </template>
@@ -101,9 +101,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.meta {
-  color: var(--color-text-3);
-  font-size: 13px;
-  white-space: nowrap;
+.warn {
+  width: 100%;
+  border-radius: 12px;
 }
 </style>

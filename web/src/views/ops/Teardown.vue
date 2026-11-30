@@ -1,28 +1,30 @@
 <template>
-  <PageShell :title="t('teardown.title')" :loading="false">
-    <a-alert type="warning" style="margin-bottom: 16px">
-      {{ t('teardown.warning') }}
-    </a-alert>
-    <a-alert v-if="lastVia" type="info" style="margin-bottom: 16px">
-      {{ t('teardown.lastVia', { via: lastVia }) }}
-    </a-alert>
+  <PageShell :title="t('teardown.title')" :subtitle="t('teardown.pageHint')" :loading="false">
+    <div class="teardown">
+      <a-alert type="warning" class="banner">
+        {{ t('teardown.warning') }}
+      </a-alert>
+      <a-alert v-if="lastVia" type="info" class="banner">
+        {{ t('teardown.lastVia', { via: lastVia }) }}
+      </a-alert>
 
-    <a-form :model="form" layout="vertical" style="max-width: 480px">
-      <a-form-item :label="t('teardown.callId')" required>
-        <a-input v-model="form.call_id" placeholder="call_id" allow-clear />
-      </a-form-item>
-      <a-form-item :label="t('teardown.reason')">
-        <a-input v-model="form.reason" :placeholder="t('teardown.reasonPlaceholder')" allow-clear />
-      </a-form-item>
-      <a-space>
-        <a-button type="primary" status="danger" :loading="submitting" @click="submit">
-          {{ t('teardown.submit') }}
-        </a-button>
-        <a-button v-if="can('ops.dashboard.read')" type="outline" @click="router.push('/ops/realtime')">
-          {{ t('dashboard.goRealtime') }}
-        </a-button>
-      </a-space>
-    </a-form>
+      <a-form :model="form" layout="vertical" class="form">
+        <a-form-item :label="t('teardown.callId')" required>
+          <a-input v-model="form.call_id" placeholder="call_id" allow-clear size="large" />
+        </a-form-item>
+        <a-form-item :label="t('teardown.reason')">
+          <a-input v-model="form.reason" :placeholder="t('teardown.reasonPlaceholder')" allow-clear size="large" />
+        </a-form-item>
+        <a-space>
+          <a-button type="primary" status="danger" :loading="submitting" @click="submit">
+            {{ t('teardown.submit') }}
+          </a-button>
+          <a-button v-if="can('ops.dashboard.read')" type="outline" @click="router.push('/ops/realtime')">
+            {{ t('dashboard.goRealtime') }}
+          </a-button>
+        </a-space>
+      </a-form>
+    </div>
   </PageShell>
 </template>
 
@@ -77,3 +79,16 @@ function submit() {
   })
 }
 </script>
+
+<style scoped>
+.teardown {
+  max-width: 520px;
+}
+.banner {
+  margin-bottom: 14px;
+  border-radius: 12px;
+}
+.form {
+  margin-top: 8px;
+}
+</style>

@@ -9,12 +9,12 @@
       @clear-error="errorText = ''"
     >
       <template #toolbar>
-        <a-button type="primary" @click="startExport" :loading="creating">{{ t('tasks.newExport') }}</a-button>
         <a-button @click="openImport('rate')">{{ t('tasks.importRates') }}</a-button>
         <a-button @click="openImport('account')">{{ t('tasks.importAccount') }}</a-button>
       </template>
       <template #extra>
         <a-button @click="load">{{ t('common.refresh') }}</a-button>
+        <a-button type="primary" :loading="creating" @click="startExport">{{ t('tasks.newExport') }}</a-button>
       </template>
 
       <a-table v-if="tasks.length" :data="tasks" :pagination="false" row-key="id" size="medium">
@@ -59,7 +59,7 @@
         <a-textarea
           v-model="csvText"
           :auto-size="{ minRows: 8, maxRows: 16 }"
-          :placeholder="importKind === 'account' ? 'name,username,parent_id,rate_group,credit&#10;客户A,3001,,default,10' : 'prefix,price,init_dur,step_dur&#10;86,0.06,60,6'"
+          :placeholder="importPlaceholder"
         />
         <div class="modal-actions">
           <a-button type="primary" @click="preview">{{ t('tasks.validatePreview') }}</a-button>
@@ -111,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import http, { errText } from '@/api/client'
@@ -139,6 +139,11 @@ const step = ref(0)
 const csvText = ref('')
 const valid = ref<Record<string, unknown>[]>([])
 const problems = ref<{ line: number; why: string }[]>([])
+const importPlaceholder = computed(() =>
+  importKind.value === 'account'
+    ? 'name,username,parent_id,rate_group,credit\n客户A,3001,,default,10'
+    : 'prefix,price,init_dur,step_dur\n86,0.06,60,6',
+)
 
 async function load() {
   loading.value = true

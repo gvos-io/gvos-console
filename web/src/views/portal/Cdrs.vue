@@ -23,7 +23,7 @@
       <a-button :disabled="!rows.length" @click="exportCsv">{{ t('common.exportCsv') }}</a-button>
       <a-button @click="reload">{{ t('common.refresh') }}</a-button>
     </template>
-    <a-alert v-if="live" type="info" style="margin-bottom: 12px">已连接话单直播流（WebSocket）</a-alert>
+    <a-alert v-if="live" type="info" class="live-banner">已连接话单直播流（WebSocket）</a-alert>
 
     <a-table v-if="rows.length" :data="filtered" :pagination="false" row-key="call_id" size="medium">
       <template #columns>
@@ -149,8 +149,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.live-banner {
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
 .pager {
-  margin-top: 12px;
+  margin-top: 14px;
   display: flex;
   justify-content: center;
 }

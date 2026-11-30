@@ -14,12 +14,3 @@ import { i18n } from '@/i18n'
 
 const arcoLocale = computed(() => (i18n.global.locale.value === 'en-US' ? enUS : zhCN))
 </script>
-
-<style>
-html,
-body,
-#app {
-  height: 100%;
-  margin: 0;
-}
-</style>

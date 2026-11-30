@@ -1,33 +1,34 @@
 <template>
   <PageShell
-    title="账户列表"
+    :title="t('menu.accounts')"
+    :subtitle="t('accounts.pageHint', { n: filtered.length })"
     :loading="loading"
     :empty="!loading && !filtered.length"
-    empty-text="暂无账户"
+    :empty-text="t('accounts.empty')"
     :error="errorText"
     @clear-error="errorText = ''"
   >
     <template #toolbar>
       <a-input-search
         v-model="keyword"
-        placeholder="按名称/ID 过滤"
-        style="width: 220px"
+        :placeholder="t('accounts.filterPlaceholder')"
+        style="width: 240px"
         search-button
         allow-clear
         @search="reload"
       />
       <a-input
         v-model="parentId"
-        placeholder="父账户 ID"
+        :placeholder="t('accounts.parentPlaceholder')"
         allow-clear
         style="width: 140px"
         @press-enter="reload"
       />
-      <a-checkbox v-model="rootsOnly">仅根账户</a-checkbox>
+      <a-checkbox v-model="rootsOnly">{{ t('accounts.rootsOnly') }}</a-checkbox>
       <a-button type="primary" @click="reload">{{ t('common.search') }}</a-button>
     </template>
     <template #extra>
-      <a-button size="small" @click="reload">{{ t('common.refresh') }}</a-button>
+      <a-button @click="reload">{{ t('common.refresh') }}</a-button>
       <a-button
         v-if="can('ops.accounts.topup')"
         type="primary"
@@ -63,10 +64,12 @@
         <a-table-column :title="t('accounts.type')" :width="100">
           <template #cell="{ record }">{{ record.postpaid ? t('accounts.postpaid') : t('accounts.prepaid') }}</template>
         </a-table-column>
-        <a-table-column :title="t('accounts.credit')" :width="120">
-          <template #cell="{ record }">{{ record.credit ?? '—' }}</template>
+        <a-table-column :title="t('accounts.credit')" :width="130" align="right">
+          <template #cell="{ record }">
+            <span class="credit" :class="{ low: isLow(record.credit) }">{{ record.credit ?? '—' }}</span>
+          </template>
         </a-table-column>
-        <a-table-column title="操作" :width="140">
+        <a-table-column :title="t('common.actions')" :width="150">
           <template #cell="{ record }">
             <a-space>
               <a-button v-if="can('ops.accounts.topup')" size="mini" type="text" @click="topupTarget = record.id">
@@ -214,5 +217,23 @@ function submitTopup() {
   })
 }
 
+function isLow(credit: unknown): boolean {
+  const n = Number(credit)
+  return Number.isFinite(n) && n < 1000
+}
+
 onMounted(reload)
 </script>
+
+<style scoped>
+.credit {
+  font-variant-numeric: tabular-nums;
+  font-weight: 560;
+}
+.credit.low {
+  color: #b42318;
+}
+:deep(.arco-drawer-body) {
+  background: var(--gvos-canvas);
+}
+</style>

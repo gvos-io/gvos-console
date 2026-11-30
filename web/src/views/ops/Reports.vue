@@ -96,7 +96,7 @@ onMounted(load)
 .section-title {
   margin: 0 0 12px;
   font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-2);
+  font-weight: 650;
+  color: var(--gvos-ink);
 }
 </style>

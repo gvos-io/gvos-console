@@ -38,9 +38,10 @@ withDefaults(
 <style scoped>
 .config-diff {
   margin-bottom: 12px;
-  padding: 8px 12px;
-  background: var(--color-fill-2);
-  border-radius: 4px;
+  padding: 14px 16px;
+  background: #f7faf8;
+  border: 1px solid var(--gvos-line);
+  border-radius: 12px;
   font-size: 13px;
 }
 .summary {

@@ -110,6 +110,6 @@ onMounted(load)
 
 <style scoped>
 .nav {
-  margin: -4px 0 8px;
+  margin: 0 0 12px;
 }
 </style>
