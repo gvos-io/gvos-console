@@ -5,7 +5,10 @@ package server
 
 import (
 	"context"
+	"log"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +36,38 @@ type App struct {
 	natsConn *nats.Conn
 	sessions SessionGate
 	metrics  *metrics
+	// trustedProxies are the reverse-proxy networks whose
+	// X-Forwarded-For may be believed (see conf.TrustedProxies).
+	trustedProxies []*net.IPNet
+}
+
+// parseTrustedProxies turns the configured IP/CIDR list into matchers.
+// Bare IPs are widened to a single-host CIDR. Unparseable entries are
+// logged and skipped (fail-safe: they simply are not trusted).
+func parseTrustedProxies(list []string) []*net.IPNet {
+	var out []*net.IPNet
+	for _, raw := range list {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		if !strings.Contains(s, "/") {
+			if ip := net.ParseIP(s); ip != nil {
+				bits := 32
+				if ip.To4() == nil {
+					bits = 128
+				}
+				s = ip.String() + "/" + strconv.Itoa(bits)
+			}
+		}
+		_, n, err := net.ParseCIDR(s)
+		if err != nil {
+			log.Printf("CONSOLE_TRUSTED_PROXIES: skipping %q: %v", raw, err)
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 func New(cfg *conf.Config) (*App, error) {
@@ -53,6 +88,8 @@ func New(cfg *conf.Config) (*App, error) {
 		audit:    audit.New(st),
 		sessions: newSessionGate(cfg.RedisURL),
 		metrics:  newMetrics(),
+
+		trustedProxies: parseTrustedProxies(cfg.TrustedProxies),
 	}
 	app.core.SetObserver(func(err error, d time.Duration) {
 		app.metrics.ObserveCore(err, d)
@@ -260,10 +297,13 @@ func (a *App) Routes() http.Handler {
 
 // wrap applies the auth+RBAC middleware (JWT-verified claims are
 // injected before the handler runs; permission "" = authenticated only).
-// Revoked JTIs (logout) are rejected after verify.
+// Revoked JTIs (logout) and revoked USERS (admin disable, password
+// reset — access tokens live 8h, the kill switch makes them die now)
+// are rejected after verify.
 func (a *App) wrap(h http.HandlerFunc, permission string) http.Handler {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil && a.sessions.IsRevoked(claims.JTI) {
+		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil &&
+			(a.sessions.IsRevoked(claims.JTI) || a.sessions.IsUserRevoked(claims.Sub)) {
 			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "session revoked")
 			return
 		}
@@ -287,14 +327,25 @@ func (a *App) moneyAs(action string, permission string) http.Handler {
 }
 
 // portalWrap applies the tenant-plane guard (ops users rejected).
+// Same revocation checks as wrap: a logout (JTI) or an admin disable
+// /password reset (user kill switch) must stop portal sessions too —
+// the stream variant already checked, the HTTP plane did not.
 func (a *App) portalWrap(h http.HandlerFunc) http.Handler {
-	return rbac.RequirePortal(a.tokens)(h)
+	return rbac.RequirePortal(a.tokens)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil &&
+			(a.sessions.IsRevoked(claims.JTI) || a.sessions.IsUserRevoked(claims.Sub)) {
+			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "session revoked")
+			return
+		}
+		h(w, r)
+	}))
 }
 
 // portalStreamWrap allows ?access_token= for browser WebSocket (no custom headers).
 func (a *App) portalStreamWrap(h http.HandlerFunc) http.Handler {
 	return rbac.RequirePortalToken(a.tokens, auth.BearerOrQuery)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil && a.sessions.IsRevoked(claims.JTI) {
+		if claims := rbac.ClaimsFrom(r); claims != nil && a.sessions != nil &&
+			(a.sessions.IsRevoked(claims.JTI) || a.sessions.IsUserRevoked(claims.Sub)) {
 			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "session revoked")
 			return
 		}

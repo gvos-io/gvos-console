@@ -30,9 +30,16 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           app.Routes(),
+		Addr:    cfg.HTTPAddr,
+		Handler: app.Routes(),
+		// Slowloris guard (header) plus whole-request and keep-alive
+		// bounds: without ReadTimeout/IdleTimeout a client could hold a
+		// connection open indefinitely mid-body and pin its goroutine.
+		// No WriteTimeout on purpose: the realtime SSE stream is a
+		// long-lived response and a write deadline would cut it off.
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	go func() {

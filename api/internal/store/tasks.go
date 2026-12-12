@@ -86,6 +86,26 @@ func (s *PGStore) TaskResult(ctx context.Context, id, resultURI string) error {
 	return err
 }
 
+// FailStaleRunningTasks marks 'running' tasks whose worker died (a
+// crash or a deploy killed the process mid-task; SKIP-LOCKED claiming
+// never looks at them again) as failed once they exceed the runtime
+// limit. Age-gated so a live worker on another replica is never
+// stepped on. Returns the rows failed.
+func (s *PGStore) FailStaleRunningTasks(ctx context.Context, olderThan time.Duration) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE console_tasks
+		   SET status = 'failed', finished_at = now(),
+		       error_message = 'worker interrupted (process restarted or died mid-task)'
+		 WHERE status = 'running'
+		   AND started_at IS NOT NULL
+		   AND started_at < now() - make_interval(secs => $1)`,
+		int(olderThan.Seconds()))
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 // ListTasks returns the caller's tasks newest-first.
 func (s *PGStore) ListTasks(ctx context.Context, userID string) ([]Task, error) {
 	rows, err := s.pool.Query(ctx, `

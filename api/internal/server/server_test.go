@@ -23,9 +23,11 @@ import (
 
 // fakeStore implements store.Store with just enough behavior.
 type fakeStore struct {
-	users    map[string]*store.User
-	audits   []*store.AuditLog
-	pingErr  error
+	users         map[string]*store.User
+	audits        []*store.AuditLog
+	pingErr       error
+	updateUserErr error // forces UpdateUser to fail (typed-error tests)
+	staleFailed   int   // FailStaleRunningTasks invocations
 }
 
 func (f *fakeStore) UserByUsername(_ context.Context, username string) (*store.User, error) {
@@ -78,8 +80,28 @@ func (f *fakeStore) ListUsers(context.Context) ([]map[string]any, error) {
 	return []map[string]any{}, nil
 }
 func (f *fakeStore) CreateUser(context.Context, *store.User) error { return nil }
-func (f *fakeStore) UpdateUser(context.Context, string, *string, *string, []string, *string) error {
-	return nil
+func (f *fakeStore) UpdateUser(_ context.Context, id string, displayName, status *string, roles []string, tenantID *string) error {
+	if f.updateUserErr != nil {
+		return f.updateUserErr
+	}
+	for _, u := range f.users {
+		if u.ID == id {
+			if displayName != nil {
+				u.DisplayName = *displayName
+			}
+			if status != nil {
+				u.Status = *status
+			}
+			if roles != nil {
+				u.Roles = roles
+			}
+			if tenantID != nil {
+				u.TenantID = *tenantID
+			}
+			return nil
+		}
+	}
+	return store.ErrNotFound
 }
 func (f *fakeStore) SetPassword(context.Context, string, string) error { return nil }
 func (f *fakeStore) ListRoles(context.Context) ([]map[string]any, error) {
@@ -87,13 +109,13 @@ func (f *fakeStore) ListRoles(context.Context) ([]map[string]any, error) {
 }
 
 // Task surface (FR-TASK-*).
-func (f *fakeStore) CreateTask(context.Context, *store.Task) error          { return nil }
-func (f *fakeStore) ClaimNextTask(context.Context) (*store.Task, error)     { return nil, nil }
-func (f *fakeStore) TaskRunning(context.Context, string) error              { return nil }
-func (f *fakeStore) TaskProgress(context.Context, string, int) error        { return nil }
-func (f *fakeStore) TaskSucceeded(context.Context, string) error            { return nil }
-func (f *fakeStore) TaskFailed(context.Context, string, string) error       { return nil }
-func (f *fakeStore) TaskResult(context.Context, string, string) error       { return nil }
+func (f *fakeStore) CreateTask(context.Context, *store.Task) error      { return nil }
+func (f *fakeStore) ClaimNextTask(context.Context) (*store.Task, error) { return nil, nil }
+func (f *fakeStore) TaskRunning(context.Context, string) error          { return nil }
+func (f *fakeStore) TaskProgress(context.Context, string, int) error    { return nil }
+func (f *fakeStore) TaskSucceeded(context.Context, string) error        { return nil }
+func (f *fakeStore) TaskFailed(context.Context, string, string) error   { return nil }
+func (f *fakeStore) TaskResult(context.Context, string, string) error   { return nil }
 func (f *fakeStore) ListTasks(context.Context, string) ([]store.Task, error) {
 	return []store.Task{}, nil
 }
@@ -133,6 +155,10 @@ func (f *fakeStore) UpdateTicketStatus(context.Context, string, string) error { 
 // Housekeeping + status probe.
 func (f *fakeStore) DeleteExpiredIdem(context.Context) (int64, error) { return 0, nil }
 func (f *fakeStore) DeleteStaleTasks(context.Context, time.Duration) (int64, error) {
+	return 0, nil
+}
+func (f *fakeStore) FailStaleRunningTasks(context.Context, time.Duration) (int64, error) {
+	f.staleFailed++
 	return 0, nil
 }
 func (f *fakeStore) UserStatus(ctx context.Context, id string) (string, error) {

@@ -14,12 +14,66 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+// Single-flight token refresh. The server ROTATES refresh tokens
+// (one-time use), so concurrent 401s must share ONE refresh call —
+// a second parallel use of the same token would fail and log the
+// user out mid-work. Without this flow the stored refresh token was
+// dead weight: the 8h access-token expiry threw users to the login
+// page despite a valid 7-day refresh credential.
+let refreshInFlight: Promise<string> | null = null
+
+async function doRefresh(): Promise<string> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const session = useSession()
+      // Bare axios on purpose: going through `http` would re-enter the
+      // 401 interceptor below on failure.
+      const { data } = await axios.post<{ access_token: string; refresh_token?: string }>(
+        '/api/v1/auth/refresh',
+        { refresh_token: session.refreshToken },
+        { timeout: 15000 },
+      )
+      const nextRefresh = data.refresh_token ?? ''
+      session.set(data.access_token, session.user as UserInfo, nextRefresh)
+      try {
+        // The server re-validates the user on refresh, so roles/perms
+        // may have changed since login — resync the cached identity.
+        const me = await fetchMe()
+        session.set(data.access_token, me, nextRefresh)
+      } catch {
+        // Identity resync is best-effort; the fresh token pair stands.
+      }
+      return data.access_token
+    })().finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
+}
+
 http.interceptors.response.use(
   (resp) => resp,
-  (err) => {
-    if (err.response?.status === 401) {
-      useSession().clear()
-      router.push('/login')
+  async (err) => {
+    const status = err.response?.status
+    const original = err.config as (typeof err.config & { _retried?: boolean }) | undefined
+    const url: string = original?.url ?? ''
+    // Auth endpoints handle their own 401s (bad credentials must not
+    // trigger a refresh or wipe the session behind Login.vue's back).
+    const isAuthCall = url.startsWith('/auth/login') || url.startsWith('/auth/refresh')
+    if (status === 401 && original && !original._retried && !isAuthCall) {
+      const session = useSession()
+      if (session.refreshToken) {
+        original._retried = true
+        try {
+          const token = await doRefresh()
+          original.headers.Authorization = `Bearer ${token}`
+          return http(original)
+        } catch {
+          // refresh rejected/expired: fall through to the logout below
+        }
+      }
+      session.clear()
+      if (router.currentRoute.value.path !== '/login') router.push('/login')
     }
     return Promise.reject(err)
   },

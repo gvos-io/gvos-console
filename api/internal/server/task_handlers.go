@@ -5,7 +5,9 @@ package server
 import (
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -271,11 +273,21 @@ func atoiOr(s string, def int) int {
 }
 
 // parsePrice accepts a plain decimal like "0.06" (strconv does the
-// grammar; empty and malformed are errors).
+// grammar; empty and malformed are errors). ParseFloat also accepts
+// "NaN"/"Inf"/hex-float spellings, and a price is never negative —
+// both used to sail through the preview into the import payload, and
+// NaN in particular serializes to invalid JSON, killing the whole
+// task at the core boundary instead of the offending row here.
 func parsePrice(s string, out *float64) (float64, error) {
 	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 	if err != nil {
 		return 0, err
+	}
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, fmt.Errorf("price %q is not a finite number", s)
+	}
+	if v < 0 {
+		return 0, fmt.Errorf("price must be >= 0, got %v", v)
 	}
 	*out = v
 	return v, nil

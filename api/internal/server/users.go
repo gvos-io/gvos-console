@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -64,6 +65,10 @@ func (a *App) UserCreate(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, http.StatusConflict, "CONFLICT", dup.Error())
 			return
 		}
+		if errors.Is(err, store.ErrUnknownRole) {
+			httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", err.Error())
+			return
+		}
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "create failed")
 		return
 	}
@@ -80,10 +85,10 @@ func (a *App) UserCreate(w http.ResponseWriter, r *http.Request) {
 func (a *App) UserUpdate(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var req struct {
-		DisplayName *string   `json:"display_name"`
-		Status      *string   `json:"status"`
-		Roles       []string  `json:"roles"`
-		TenantID    *string   `json:"tenant_id"`
+		DisplayName *string  `json:"display_name"`
+		Status      *string  `json:"status"`
+		Roles       []string `json:"roles"`
+		TenantID    *string  `json:"tenant_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || id == "" {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "bad body")
@@ -95,8 +100,23 @@ func (a *App) UserUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.st.UpdateUser(r.Context(), id, req.DisplayName, req.Status,
 		req.Roles, req.TenantID); err != nil {
+		if errors.Is(err, store.ErrUnknownRole) {
+			httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", err.Error())
+			return
+		}
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "update failed")
 		return
+	}
+	// A disable, a role change or a re-tenant must take effect NOW:
+	// access tokens live 8h and refresh tokens 7d, so without this a
+	// "disabled" operator kept full API access until their tokens aged
+	// out, and a demoted one kept the old permissions. The user logs in
+	// again with the new state.
+	securityRelevant := (req.Status != nil && *req.Status == "disabled") ||
+		req.Roles != nil || req.TenantID != nil
+	if securityRelevant && a.sessions != nil {
+		a.sessions.RevokeUser(id, time.Now().Add(auth.TokenTTL))
+		a.sessions.RevokeUserRefresh(id)
 	}
 	a.audit.Log(r, audit.Entry{
 		Action: "user.update", ResourceType: "user", ResourceID: id, Success: true,
@@ -119,8 +139,19 @@ func (a *App) UserResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.st.SetPassword(r.Context(), id, hash); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.Error(w, http.StatusNotFound, "NOT_FOUND", "no such user")
+			return
+		}
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "set password failed")
 		return
+	}
+	// A password reset is a forced logout: the old credentials may be
+	// compromised, so every live session of that user (access AND
+	// refresh) dies with the reset.
+	if a.sessions != nil {
+		a.sessions.RevokeUser(id, time.Now().Add(auth.TokenTTL))
+		a.sessions.RevokeUserRefresh(id)
 	}
 	a.audit.Log(r, audit.Entry{
 		Action: "user.reset_password", ResourceType: "user", ResourceID: id, Success: true,

@@ -22,6 +22,10 @@ import (
 // storeTask aliases the store type for brevity in this file.
 type storeTask = store.Task
 
+// taskRuntimeLimit bounds one task execution (runTask's context). A
+// 'running' row older than this belongs to a dead worker.
+const taskRuntimeLimit = 10 * time.Minute
+
 // StartTasks launches the single in-process worker loop plus the
 // daily housekeeping sweep (expired idempotency records + finished
 // task files — data-model §7 requires both).
@@ -30,8 +34,21 @@ func (a *App) StartTasks() {
 	if err := os.MkdirAll(a.taskDir, 0o700); err != nil {
 		log.Printf("task dir: %v", err)
 	}
+	// A crash or a deploy kills the process mid-task; its row stays
+	// 'running' forever because SKIP-LOCKED claiming only looks at
+	// 'pending'. Fail the orphans (age-gated, so a live peer replica's
+	// in-flight task is never touched) at boot and on every sweep.
+	a.failStaleRunningTasks()
 	go a.taskLoop()
 	go a.housekeepingLoop()
+}
+
+func (a *App) failStaleRunningTasks() {
+	if n, err := a.st.FailStaleRunningTasks(context.Background(), taskRuntimeLimit); err != nil {
+		log.Printf("fail stale running tasks: %v", err)
+	} else if n > 0 {
+		log.Printf("tasks: failed %d running rows abandoned by a dead worker", n)
+	}
 }
 
 // housekeepingLoop: once an hour is plenty at MVP volumes (idem rows
@@ -55,6 +72,11 @@ func (a *App) housekeep() {
 	} else if n > 0 {
 		log.Printf("housekeep: purged %d stale tasks", n)
 	}
+	// Orphaned 'running' rows also age out here, not only at boot: a
+	// worker can die without the whole process restarting (panic
+	// recovery, OOM-kill of a thread), and long-lived replicas would
+	// otherwise never revisit them.
+	a.failStaleRunningTasks()
 	// Files on disk follow the DB rows (best effort).
 	if entries, err := os.ReadDir(a.taskDir); err == nil {
 		cutoff := time.Now().Add(-7 * 24 * time.Hour)
@@ -109,7 +131,7 @@ func (a *App) executeTask(ctx context.Context, t *storeTask) error {
 
 // taskCdrExport (FR-TASK-001): page through core /v1/admin/cdrs,
 // stream rows to a CSV file, update progress per page.
-func (a *App) taskCdrExport(ctx context.Context, t *storeTask) error {
+func (a *App) taskCdrExport(ctx context.Context, t *storeTask) (err error) {
 	var req struct {
 		Cursor string `json:"cursor"`
 		Limit  int    `json:"limit"`
@@ -123,12 +145,19 @@ func (a *App) taskCdrExport(ctx context.Context, t *storeTask) error {
 	if err != nil {
 		return err
 	}
+	tmpName := f.Name()
 	defer func() {
 		// Best-effort cleanup; after a successful rename this is a no-op
 		// (file moved) and Close on a moved handle is idempotent-safe
-		// only once — guard with a closed flag.
+		// only once — guard with a closed flag. On ANY error path the
+		// temp file is garbage: the download is served from the renamed
+		// final file only, and the hourly sweep's 7-day horizon used to
+		// be the only thing reclaiming mid-export failures.
 		if f != nil {
 			_ = f.Close()
+		}
+		if err != nil {
+			_ = os.Remove(tmpName)
 		}
 	}()
 
@@ -181,7 +210,6 @@ func (a *App) taskCdrExport(ctx context.Context, t *storeTask) error {
 		return err
 	}
 	// Windows: the file must be closed before rename.
-	tmpName := f.Name()
 	if err := f.Close(); err != nil {
 		return err
 	}
@@ -274,5 +302,3 @@ func fmtCSV(v any) string {
 		return fmt.Sprint(x)
 	}
 }
-
-

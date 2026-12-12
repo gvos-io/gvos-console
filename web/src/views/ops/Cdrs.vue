@@ -158,19 +158,28 @@ function queryParams(cursor?: string) {
   return params
 }
 
+// Response-ordering guard: overlapping requests (fast filter edits, a
+// reload while load-more is in flight) must not let a slow OLD
+// response overwrite or append to the table — only the newest request
+// owns the view.
+let loadSeq = 0
+
 async function load(cursor?: string) {
+  const seq = ++loadSeq
   loading.value = true
   errorText.value = ''
   try {
     const page = await api.cdrs(queryParams(cursor))
+    if (seq !== loadSeq) return
     if (cursor) rows.value.push(...(page.items ?? []))
     else rows.value = page.items ?? []
     nextCursor.value = page.next_cursor ?? ''
   } catch (err) {
+    if (seq !== loadSeq) return
     errorText.value = errText(err)
     Message.error(errorText.value)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 

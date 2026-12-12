@@ -33,7 +33,7 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := a.clientIP(r)
 	if a.sessions != nil && a.sessions.IsLocked(ip, req.Username) {
 		a.audit.Log(r, audit.Entry{
 			Actor:  audit.Actor{Username: req.Username},
@@ -141,16 +141,35 @@ func (a *App) Refresh(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired refresh token")
 		return
 	}
+	// Re-validate against the store before minting anything: the
+	// cached record is up to 7 days old. A disabled (or deleted)
+	// operator must not be able to renew, and role/permission changes
+	// take effect at the refresh instead of riding the stale cache —
+	// this is what makes an admin disable actually revoke access
+	// instead of merely pausing new logins.
+	u, err := a.st.UserByID(r.Context(), rec.UserID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "user no longer exists")
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "user lookup failed")
+		return
+	}
+	if u.Status != "active" {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "user no longer active")
+		return
+	}
 	claims := &auth.Claims{
-		Sub: rec.UserID, Username: rec.Username, TenantID: rec.TenantID,
-		Roles: rec.Roles, Perms: rec.Perms, JTI: uuid.NewString(),
+		Sub: u.ID, Username: u.Username, TenantID: u.TenantID,
+		Roles: u.Roles, Perms: u.Perms, JTI: uuid.NewString(),
 	}
 	token, expiresIn, err := a.tokens.Issue(claims)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "token issue failed")
 		return
 	}
-	next := a.sessions.IssueRefresh(rec.UserID, rec.Username, rec.TenantID, rec.Roles, rec.Perms)
+	next := a.sessions.IssueRefresh(u.ID, u.Username, u.TenantID, u.Roles, u.Perms)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"access_token":       token,
 		"token_type":         "Bearer",
@@ -228,14 +247,45 @@ func orEmpty(s []string) []string {
 	return s
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
-	}
+// clientIP returns the source address used for login-lockout buckets.
+// X-Forwarded-For is attacker-controlled: trusting it unconditionally
+// (the old leftmost-entry behavior) let anyone rotate the header and
+// get a fresh lockout bucket per attempt — unlimited password guesses.
+// XFF is honoured ONLY when the direct peer is a configured trusted
+// proxy (CONSOLE_TRUSTED_PROXIES); the client is then the rightmost
+// XFF entry that is not itself a trusted proxy.
+func (a *App) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	if len(a.trustedProxies) == 0 || !hostInNets(host, a.trustedProxies) {
+		return host
+	}
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return host
+	}
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		cand := strings.TrimSpace(parts[i])
+		if cand == "" || hostInNets(cand, a.trustedProxies) {
+			continue
+		}
+		return cand
+	}
+	return host // every entry is a proxy: the peer is the best identity left
+}
+
+func hostInNets(host string, nets []*net.IPNet) bool {
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	for _, n := range nets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }

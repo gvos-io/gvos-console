@@ -68,19 +68,26 @@ const filtered = computed(() => {
   return rows.value.filter((r) => String(r.dest ?? '').includes(q))
 })
 
+// Response-ordering guard: a reload while load-more is in flight must
+// not let the stale page append into the fresh list.
+let loadSeq = 0
+
 async function load(cursor?: string) {
+  const seq = ++loadSeq
   loading.value = true
   errorText.value = ''
   try {
     const page = await portal.cdrs({ cursor: cursor || undefined, limit: 50 })
+    if (seq !== loadSeq) return
     if (cursor) rows.value.push(...(page.items ?? []))
     else rows.value = page.items ?? []
     nextCursor.value = page.next_cursor ?? ''
   } catch (err) {
+    if (seq !== loadSeq) return
     errorText.value = errText(err)
     Message.error(errorText.value)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -103,9 +110,11 @@ function exportCsv() {
   const csv = [keys.join(','), ...data.map((r) => keys.map((k) => esc(r[k])).join(','))].join('\n')
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
+  const url = URL.createObjectURL(blob)
+  a.href = url
   a.download = `my-cdr-${Date.now()}.csv`
   a.click()
+  URL.revokeObjectURL(url) // the blob stays registered for the page's life otherwise
 }
 
 function toggleLive() {

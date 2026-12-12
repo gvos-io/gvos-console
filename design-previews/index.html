@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>gvos console 设计稿</title>
+<style>
+  :root {
+    --brand: #0f6e56;
+    --ink: #17211c;
+    --muted: #667069;
+    --line: #e3e6e3;
+    --bg: #f3f4f3;
+    --surface: #fff;
+    --low: #9f3a2f;
+    --warn: #8a5a00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    color: #f4f4f2;
+    background: #1b1c1b;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-weight: 500; font-size: 12px; text-align: left; color: var(--muted); }
+  td, th { padding: 10px 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .right { text-align: right; }
+  .low { color: var(--low); }
+  .warn { color: var(--warn); }
+
+  .review {
+    flex: 0 0 52px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    background: #1b1c1b;
+    border-bottom: 1px solid #2c2e2c;
+    font-size: 13px;
+  }
+  .review-name { font-weight: 600; letter-spacing: 0.01em; }
+  .review-name span {
+    margin-left: 8px;
+    font-weight: 400;
+    color: #9a9d98;
+    font-size: 12px;
+  }
+  .switch { display: flex; gap: 2px; background: #2a2c2a; border-radius: 8px; padding: 3px; }
+  .switch button {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #c8cbc6;
+  }
+  .switch button.on { background: #f4f4f2; color: #1b1c1b; }
+  .thesis {
+    margin-left: auto;
+    color: #9a9d98;
+    font-size: 12px;
+    max-width: 520px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #note {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1b1c1b;
+    color: #fff;
+    border: 1px solid #3a3d3a;
+    font-size: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    z-index: 9;
+  }
+  #note[hidden] { display: none; }
+
+  #stage { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
+  .frame {
+    height: 100%;
+    color: var(--ink);
+    background: var(--bg);
+    --ink: #17211c;
+    --muted: #667069;
+    --line: #e3e6e3;
+    --bg: #f3f4f3;
+    --surface: #fff;
+  }
+  .frame[hidden] { display: none !important; }
+  .frame.a, .frame.b { display: flex; }
+  .frame.c { display: flex; flex-direction: column; }
+
+  .kicker { font-size: 12px; color: var(--muted); }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); display: inline-block; flex: none; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #e5f2ec; color: var(--brand);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 600;
+  }
+  .primary, .ghost, .linkish {
+    height: 32px; padding: 0 12px; border-radius: 7px; font-size: 13px;
+  }
+  .primary { border: 0; background: var(--brand); color: #fff; }
+  .ghost { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .linkish { border: 0; background: none; color: var(--brand); padding: 0; height: auto; }
+  .textbtn { border: 0; background: none; color: var(--muted); height: 32px; padding: 0 8px; font-size: 13px; }
+
+  /* ---------- A 夜航 ---------- */
+  .a { --bg: #f3f4f3; }
+  .a .rail {
+    width: 220px; flex: none; background: #141716; color: #d5ddd8;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .a .brand {
+    height: 56px; display: flex; align-items: center; gap: 8px;
+    padding: 0 16px; font-weight: 600; letter-spacing: 0.01em;
+  }
+  .a .brand small { font-weight: 400; color: #8b9891; font-size: 12px; }
+  .mark { width: 16px; height: 16px; display: block; }
+  .a nav { flex: 1; overflow: auto; padding-bottom: 12px; }
+  .a nav::-webkit-scrollbar { width: 8px; }
+  .a nav::-webkit-scrollbar-thumb { background: #2c3531; border-radius: 4px; }
+  .glabel { margin: 14px 16px 4px; font-size: 11px; color: #7f8c85; }
+  .a .item, .b .item {
+    display: flex; align-items: center; width: calc(100% - 16px);
+    margin: 1px 8px; height: 32px; padding: 0 10px;
+    border: 0; border-radius: 6px; background: transparent;
+    text-align: left; font-size: 13.5px;
+  }
+  .a .item { color: #c5d0ca; }
+  .a .item:hover { background: #1b2420; }
+  .a .item.on { background: #1c2823; color: #f4f7f5; }
+  .a .badge { margin-left: auto; font-size: 11px; color: #e4b2ac; font-variant-numeric: tabular-nums; }
+  .a .env {
+    flex: none; padding: 12px 16px; color: #8b9891; font-size: 12px;
+    border-top: 1px solid #242c28;
+  }
+  .a .main, .b .main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  .a .content, .b .content, .cbody, .sheet { min-width: 0; }
+  .a .top, .b .top {
+    height: 52px; flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 0 20px; background: #fff; border-bottom: 1px solid var(--line);
+  }
+  .crumb { font-size: 13px; color: var(--muted); }
+  .top-gap { flex: 1; }
+  .a .search, .c .csearch {
+    height: 32px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--muted); text-align: left; padding: 0 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    font-size: 13px;
+  }
+  .a .search { width: 280px; }
+  kbd {
+    font-family: inherit; font-size: 11px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+  }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .a .content, .b .content { flex: 1; overflow: auto; padding: 26px 32px 40px; }
+  .a .hero {
+    display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 28px;
+    padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line);
+  }
+  .a .label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .a .hero-num { font-size: 52px; line-height: 1; font-weight: 560; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .a .hero-num.sm { font-size: 36px; }
+  .a .sub { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .split { display: grid; grid-template-columns: 0.92fr 1.15fr; gap: 16px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .panel-h {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600;
+  }
+  .alert, .call, .qrow {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+  }
+  .alert:last-child, .call:last-child, .qrow:last-child { border-bottom: 0; }
+  .sev { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .sev.bad { background: var(--low); }
+  .sev.warn { background: #c45508; }
+  .sev.info { background: var(--brand); }
+  .alert b, .call b, .qrow b { display: block; font-weight: 600; font-size: 13px; }
+  .alert span, .call span, .qrow > div span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+  .qrow > div { flex: 1; min-width: 0; }
+  .call { align-items: center; }
+  .call .who { flex: 1; min-width: 0; }
+  .dur { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+
+  .page-h { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+  .filters { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filters input[type="text"] {
+    height: 34px; width: 200px; border: 1px solid var(--line); border-radius: 7px;
+    background: #fff; padding: 0 10px; color: var(--ink);
+  }
+  .filters input[type="text"].short { width: 130px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+  .table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-width: 100%; }
+  table { min-width: 720px; }
+  .table-wrap tr:hover td { background: #f6f7f6; }
+  .table-wrap td { border-top: 1px solid var(--line); }
+  .child { padding-left: 22px; }
+  .ops { display: flex; gap: 12px; }
+
+  /* login A */
+  .a.login .pane-dark {
+    width: 42%; background: #141716; color: #d5ddd8;
+    padding: 48px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .a.login .pane-dark h2 { margin: 18px 0 0; font-size: 32px; font-weight: 560; letter-spacing: -0.02em; color: #f4f7f5; line-height: 1.25; }
+  .a.login .facts { display: flex; gap: 28px; }
+  .a.login .facts b { display: block; font-size: 20px; font-weight: 560; color: #f4f7f5; font-variant-numeric: tabular-nums; }
+  .a.login .facts span { font-size: 12px; color: #8b9891; }
+  .a.login .pane-form {
+    flex: 1; display: flex; align-items: center; justify-content: center; background: #f3f4f3; padding: 32px;
+  }
+  .form { width: 340px; }
+  .form h1 { margin-bottom: 6px; }
+  .form .lead { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 13px; }
+  .field input {
+    height: 40px; border: 1px solid #dddcd6; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--ink);
+  }
+  .form .primary { width: 100%; height: 40px; margin-top: 4px; }
+  .form .locale { display: block; margin: 14px auto 0; }
+
+  /* ---------- B 账册 ---------- */
+  .b { --bg: #f6f6f4; --line: #e6e6e2; --muted: #6d6d68; }
+  .b .rail {
+    width: 212px; flex: none; background: #fff; border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .b .brand {
+    padding: 18px 16px 6px; display: flex; align-items: baseline; gap: 8px; font-weight: 600;
+  }
+  .b .brand small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .b nav { flex: 1; overflow: auto; padding-bottom: 16px; }
+  .b .glabel { color: #8d8d86; }
+  .b .item { color: #3c3c38; }
+  .b .item:hover { background: #f3f3f1; }
+  .b .item.on { background: #efefec; color: #141414; font-weight: 600; }
+  .b .badge { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .b .primary { background: #161616; }
+  .b .linkish { color: #161616; text-decoration: underline; text-underline-offset: 3px; }
+  .strip {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  }
+  .strip section { padding: 16px 18px; }
+  .strip section + section { border-left: 1px solid var(--line); }
+  .strip .label { font-size: 12px; color: var(--muted); }
+  .strip strong {
+    display: block; margin-top: 8px; font-size: 28px; font-weight: 600;
+    letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .strip em { display: block; margin-top: 8px; font-style: normal; font-size: 12px; color: var(--muted); }
+  .b .section-h { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 10px; }
+  .b .section-h h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .b .date { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .miss { color: var(--low); }
+
+  .b.login { align-items: center; justify-content: center; }
+  .b.login .form { width: 320px; }
+  .b.login .brandline { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 22px; }
+  .b .field input { border: 0; border-bottom: 1px solid #d9d9d4; border-radius: 0; background: transparent; padding: 0; }
+  .fine { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+
+  /* ---------- C 顶栏 ---------- */
+  .c { --bg: #f5f6f4; }
+  .ctop {
+    height: 56px; flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 0 18px 0 16px; background: #fff; border-bottom: 1px solid var(--line);
+  }
+  .c .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: 12px; }
+  .domains { display: flex; align-items: stretch; height: 56px; }
+  .domain {
+    position: relative; border: 0; background: none; color: #5c675f;
+    padding: 0 12px; font-size: 14px; height: 56px;
+  }
+  .domain.on { color: var(--ink); font-weight: 600; }
+  .domain.on::after {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: 0;
+    height: 2px; background: var(--brand);
+  }
+  .csearch { width: 220px; background: #f3f4f3; border-color: transparent; }
+  .sub {
+    min-height: 46px; flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .sub button {
+    height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent;
+    color: #5c675f; font-size: 13px;
+  }
+  .sub button.on { background: #eef3f0; color: var(--ink); font-weight: 600; }
+  .sub em { font-style: normal; color: var(--low); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .persona { font-size: 12px; color: var(--muted); }
+  .cbody {
+    flex: 1; min-height: 0; overflow: auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px;
+    padding: 20px 24px 36px; align-items: stretch;
+  }
+  .cmain { display: flex; flex-direction: column; min-width: 0; min-height: 100%; }
+  .cmain > .panel { flex: 1; display: flex; flex-direction: column; }
+  .queue { display: flex; flex-direction: column; align-self: start; }
+  .hero-inline { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+  .c .hero-num { font-size: 44px; line-height: 0.95; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .minis { display: flex; gap: 22px; }
+  .minis span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .minis b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chart { padding: 8px 8px 12px; flex: 1; display: flex; flex-direction: column; min-height: 240px; }
+  .chart svg { width: 100%; flex: 1; min-height: 200px; display: block; }
+  .hours { display: flex; justify-content: space-between; padding: 0 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cap { padding: 8px 14px 0; font-size: 11px; color: var(--muted); }
+  .queue { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .qrow { width: 100%; border-left: 0; border-right: 0; border-top: 0; background: #fff; text-align: left; color: var(--ink); }
+  .qrow .n { margin-left: 12px; flex: none; align-self: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; }
+  .c.accounts .cbody { display: block; padding: 0; background: #fff; }
+  .c.accounts .sheet { padding: 0 8px 48px; overflow: auto; }
+  .c.accounts td { border-bottom: 1px solid var(--line); }
+  .c.accounts th { border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 0; }
+  .c.accounts tbody tr:hover td { background: #f6f7f6; }
+  .c .sub .h { font-size: 15px; font-weight: 600; margin-right: 8px; }
+  .c .sub input[type="text"] {
+    height: 32px; width: 180px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; background: #fff;
+  }
+  .c .count { font-size: 12px; color: var(--muted); }
+
+  .c.login { background: #f5f6f4; }
+  .c.login .ctop { width: 100%; }
+  .c.login .stage {
+    flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px;
+  }
+  .c.login .card {
+    width: 400px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px 28px 22px;
+  }
+</style>
+</head>
+<body>
+<header class="review">
+  <div class="review-name">gvos 设计稿<span>确认前不改代码</span></div>
+  <div class="switch" id="variants">
+    <button type="button" data-v="a" class="on">A 夜航</button>
+    <button type="button" data-v="b">B 账册</button>
+    <button type="button" data-v="c">C 顶栏</button>
+  </div>
+  <div class="switch" id="screens">
+    <button type="button" data-s="dash" class="on">工作台</button>
+    <button type="button" data-s="accounts">账户</button>
+    <button type="button" data-s="login">登录</button>
+  </div>
+  <p class="thesis" id="thesis"></p>
+</header>
+<div id="note" hidden></div>
+<div id="stage">
+
+<!-- ===================== A 工作台 ===================== -->
+<section class="frame a" data-v="a" data-s="dash">
+  <aside class="rail">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      gvos <small>运营台</small>
+    </div>
+    <nav>
+      <div class="glabel">概览</div>
+      <button class="item on" data-go="dash">工作台</button>
+      <button class="item" data-pending="实时看板">实时看板</button>
+      <button class="item" data-pending="告警中心">告警中心 <span class="badge">3</span></button>
+      <div class="glabel">客户与账务</div>
+      <button class="item" data-go="accounts">账户</button>
+      <div class="glabel">费率与路由</div>
+      <button class="item" data-pending="费率表">费率表</button>
+      <button class="item" data-pending="网关 / LCR">网关 / LCR</button>
+      <button class="item" data-pending="DID">DID</button>
+      <div class="glabel">话单与媒体</div>
+      <button class="item" data-pending="CDR 查询">CDR 查询</button>
+      <button class="item" data-pending="录音">录音</button>
+      <button class="item" data-pending="任务中心">任务中心</button>
+      <div class="glabel">风控与准入</div>
+      <button class="item" data-pending="风控与准入">风控与准入</button>
+      <div class="glabel">运营工具</div>
+      <button class="item" data-pending="注册镜像">注册镜像</button>
+      <button class="item" data-pending="强制拆线">强制拆线</button>
+      <button class="item" data-pending="报表">报表</button>
+      <button class="item" data-pending="Webhook">Webhook</button>
+      <button class="item" data-pending="AXB 隐私号">AXB 隐私号</button>
+      <div class="glabel">系统</div>
+      <button class="item" data-pending="API Key">API Key</button>
+      <button class="item" data-pending="操作员与角色">操作员与角色</button>
+      <button class="item" data-pending="系统信息">系统信息</button>
+      <button class="item" data-pending="审批 / 工单">审批 / 工单 <span class="badge">4</span></button>
+      <button class="item" data-pending="操作审计">操作审计</button>
+    </nav>
+    <div class="env">生产环境</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="crumb">概览</span>
+      <span class="top-gap"></span>
+      <button class="search" type="button">搜索账户、网关、Call ID <kbd>Ctrl K</kbd></button>
+      <span class="status"><i class="dot"></i>core 正常</span>
+      <button class="textbtn" type="button">EN</button>
+      <span class="avatar" title="ops">OP</span>
+    </header>
+    <div class="content">
+      <div class="kicker" style="margin-bottom:14px">财务视角 · 集群 · 已运行 14 天 6 小时</div>
+      <div class="hero">
+        <div>
+          <div class="label">当前通话</div>
+          <div class="hero-num">128</div>
+          <div class="sub">较上一小时 +6</div>
+        </div>
+        <div>
+          <div class="label">接通率 · 15 分钟</div>
+          <div class="hero-num sm">97.6%</div>
+          <div class="sub warn">低于目标 0.4 个点</div>
+        </div>
+        <div>
+          <div class="label">今日消费</div>
+          <div class="hero-num sm">¥186,420</div>
+          <div class="sub">话单 48,291 通</div>
+        </div>
+      </div>
+      <div class="split">
+        <section class="panel">
+          <div class="panel-h">告警 <button class="linkish" type="button" data-pending="告警中心">全部</button></div>
+          <div class="alert"><i class="sev bad"></i><div><b>gw-sh-03 接通率跌破 90%</b><span>15 分钟均值 81% · 2 分钟前</span></div></div>
+          <div class="alert"><i class="sev warn"></i><div><b>北方云呼 余额 ¥860</b><span>账户 1042 · 低于阈值 ¥1,000 · 18 分钟前</span></div></div>
+          <div class="alert"><i class="sev info"></i><div><b>4 笔充值等待确认</b><span>最大一笔 ¥20,000 · 华东通信 · 1 小时前</span></div></div>
+        </section>
+        <section class="panel">
+          <div class="panel-h">进行中 <button class="linkish" type="button" data-pending="实时看板">实时看板</button></div>
+          <div class="call"><i class="dot"></i><div class="who"><b>1001 → 138****2210</b><span>8f3a1c · gw-sh-01</span></div><span class="dur">00:42</span></div>
+          <div class="call"><i class="dot"></i><div class="who"><b>1107 → 852****1008</b><span>2c11e0 · gw-hk-02</span></div><span class="dur">03:18</span></div>
+          <div class="call"><i class="dot"></i><div class="who"><b>1008 → 010****6621</b><span>c90e44 · gw-bj-04</span></div><span class="dur">00:11</span></div>
+          <div class="call"><i class="dot"></i><div class="who"><b>1188 → 020****1180</b><span>91ab02 · gw-gz-01</span></div><span class="dur">01:05</span></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== A 账户 ===================== -->
+<section class="frame a" data-v="a" data-s="accounts" hidden>
+  <aside class="rail">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      gvos <small>运营台</small>
+    </div>
+    <nav>
+      <div class="glabel">概览</div>
+      <button class="item" data-go="dash">工作台</button>
+      <button class="item" data-pending="实时看板">实时看板</button>
+      <button class="item" data-pending="告警中心">告警中心 <span class="badge">3</span></button>
+      <div class="glabel">客户与账务</div>
+      <button class="item on" data-go="accounts">账户</button>
+      <div class="glabel">费率与路由</div>
+      <button class="item" data-pending="费率表">费率表</button>
+      <button class="item" data-pending="网关 / LCR">网关 / LCR</button>
+      <button class="item" data-pending="DID">DID</button>
+      <div class="glabel">话单与媒体</div>
+      <button class="item" data-pending="CDR 查询">CDR 查询</button>
+      <button class="item" data-pending="录音">录音</button>
+      <button class="item" data-pending="任务中心">任务中心</button>
+      <div class="glabel">风控与准入</div>
+      <button class="item" data-pending="风控与准入">风控与准入</button>
+      <div class="glabel">运营工具</div>
+      <button class="item" data-pending="注册镜像">注册镜像</button>
+      <button class="item" data-pending="强制拆线">强制拆线</button>
+      <button class="item" data-pending="报表">报表</button>
+      <button class="item" data-pending="Webhook">Webhook</button>
+      <button class="item" data-pending="AXB 隐私号">AXB 隐私号</button>
+      <div class="glabel">系统</div>
+      <button class="item" data-pending="API Key">API Key</button>
+      <button class="item" data-pending="操作员与角色">操作员与角色</button>
+      <button class="item" data-pending="系统信息">系统信息</button>
+      <button class="item" data-pending="审批 / 工单">审批 / 工单 <span class="badge">4</span></button>
+      <button class="item" data-pending="操作审计">操作审计</button>
+    </nav>
+    <div class="env">生产环境</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="crumb">客户与账务</span>
+      <span class="top-gap"></span>
+      <button class="search" type="button">搜索账户、网关、Call ID <kbd>Ctrl K</kbd></button>
+      <span class="status"><i class="dot"></i>core 正常</span>
+      <button class="textbtn" type="button">EN</button>
+      <span class="avatar">OP</span>
+    </header>
+    <div class="content">
+      <div class="page-h">
+        <div>
+          <div class="kicker">1,204 户 · 含下级</div>
+          <h1>账户</h1>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="ghost" type="button">刷新</button>
+          <button class="primary" type="button">充值调账</button>
+        </div>
+      </div>
+      <div class="filters">
+        <input type="text" placeholder="搜索名称或 ID" />
+        <input class="short" type="text" placeholder="父账户 ID" />
+        <label class="check"><input type="checkbox" /> 仅根账户</label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>账户 ID</th><th>名称</th><th>父账户</th><th>费率组</th><th>类型</th>
+              <th class="right">余额</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">1001</td><td>华东通信</td><td>—</td><td>CN-STD</td><td>预付</td><td class="right num">¥12,480.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1008</td><td class="child">上海分公司</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>后付</td><td class="right num">¥50,000.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1042</td><td>北方云呼</td><td>—</td><td>CN-NORTH</td><td>预付</td><td class="right num low">¥860.20</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1107</td><td>跨境专线</td><td>—</td><td>INTL</td><td>后付</td><td class="right num">¥8,400.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1188</td><td>客服外包 A</td><td>—</td><td>CS-PKG</td><td>预付</td><td class="right num">¥3,200.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1210</td><td class="child">杭州节点</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>预付</td><td class="right num low">¥640.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1302</td><td>广州云呼</td><td>—</td><td>CN-SOUTH</td><td>预付</td><td class="right num">¥22,150.50</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== A 登录 ===================== -->
+<section class="frame a login" data-v="a" data-s="login" hidden>
+  <div class="pane-dark">
+    <div>
+      <div class="brand" style="padding:0">
+        <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+        gvos
+      </div>
+      <h2>语音业务的<br/>运营台</h2>
+    </div>
+    <div class="facts">
+      <div><b>128</b><span>当前通话</span></div>
+      <div><b>48,291</b><span>今日话单</span></div>
+      <div><b>正常</b><span>core</span></div>
+    </div>
+  </div>
+  <div class="pane-form">
+    <form class="form" onsubmit="return false">
+      <h1>登录</h1>
+      <p class="lead">运营人员与租户使用同一入口。</p>
+      <label class="field">用户名<input type="text" autocomplete="off" /></label>
+      <label class="field">密码<input type="password" autocomplete="off" /></label>
+      <button class="primary" type="button">登录</button>
+      <button class="textbtn locale" type="button">English</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===================== B 工作台 ===================== -->
+<section class="frame b" data-v="b" data-s="dash" hidden>
+  <aside class="rail">
+    <div class="brand">gvos <small>运营台</small></div>
+    <nav>
+      <div class="glabel">概览</div>
+      <button class="item on" data-go="dash">工作台</button>
+      <button class="item" data-pending="实时看板">实时看板</button>
+      <button class="item" data-pending="告警中心">告警中心 <span class="badge">3</span></button>
+      <div class="glabel">客户与账务</div>
+      <button class="item" data-go="accounts">账户</button>
+      <div class="glabel">费率与路由</div>
+      <button class="item" data-pending="费率表">费率表</button>
+      <button class="item" data-pending="网关 / LCR">网关 / LCR</button>
+      <button class="item" data-pending="DID">DID</button>
+      <div class="glabel">话单与媒体</div>
+      <button class="item" data-pending="CDR 查询">CDR 查询</button>
+      <button class="item" data-pending="录音">录音</button>
+      <button class="item" data-pending="任务中心">任务中心</button>
+      <div class="glabel">风控与准入</div>
+      <button class="item" data-pending="风控与准入">风控与准入</button>
+      <div class="glabel">运营工具</div>
+      <button class="item" data-pending="注册镜像">注册镜像</button>
+      <button class="item" data-pending="强制拆线">强制拆线</button>
+      <button class="item" data-pending="报表">报表</button>
+      <button class="item" data-pending="Webhook">Webhook</button>
+      <button class="item" data-pending="AXB 隐私号">AXB 隐私号</button>
+      <div class="glabel">系统</div>
+      <button class="item" data-pending="API Key">API Key</button>
+      <button class="item" data-pending="操作员与角色">操作员与角色</button>
+      <button class="item" data-pending="系统信息">系统信息</button>
+      <button class="item" data-pending="审批 / 工单">审批 / 工单 <span class="badge">4</span></button>
+      <button class="item" data-pending="操作审计">操作审计</button>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="crumb">工作台</span>
+      <span class="top-gap"></span>
+      <span class="status"><i class="dot"></i>core 正常</span>
+      <button class="textbtn" type="button">EN</button>
+      <span class="avatar">OP</span>
+    </header>
+    <div class="content">
+      <div class="date">11 月 30 日 · 财务视角 · 集群运行 14 天 6 小时</div>
+      <div class="strip">
+        <section><div class="label">当前通话</div><strong>128</strong><em>较上一小时 +6</em></section>
+        <section><div class="label">今日话单</div><strong>48,291</strong><em>接通 47,132</em></section>
+        <section><div class="label">今日消费</div><strong>¥186,420</strong><em>含未出账</em></section>
+        <section><div class="label">接通率</div><strong>97.6%</strong><em class="warn">低于目标 0.4</em></section>
+        <section><div class="label">待审批</div><strong>4</strong><em>最大 ¥20,000</em></section>
+      </div>
+      <div class="section-h">
+        <h2>最近话单</h2>
+        <button class="linkish" type="button" data-pending="CDR 查询">查看全部</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>时间</th><th>主叫</th><th>被叫</th><th>账户</th><th class="right">时长</th><th class="right">费用</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">21:18</td><td class="num">138****6621</td><td class="num">021****8800</td><td>华东通信</td><td class="right num">00:46</td><td class="right num">¥0.18</td><td>接通</td></tr>
+            <tr><td class="num">21:17</td><td class="num">186****0912</td><td class="num">010****2219</td><td>北方云呼</td><td class="right num">01:12</td><td class="right num">¥0.42</td><td>接通</td></tr>
+            <tr><td class="num">21:16</td><td class="num">852****1008</td><td class="num">139****4402</td><td>跨境专线</td><td class="right num">00:08</td><td class="right num">¥0.96</td><td>接通</td></tr>
+            <tr><td class="num">21:15</td><td class="num">137****2280</td><td class="num">0755****19</td><td>上海分公司</td><td class="right">—</td><td class="right">—</td><td class="miss">未接通</td></tr>
+            <tr><td class="num">21:14</td><td class="num">010****6677</td><td class="num">138****9001</td><td>客服外包 A</td><td class="right num">03:02</td><td class="right num">¥0.66</td><td>接通</td></tr>
+            <tr><td class="num">21:12</td><td class="num">176****5510</td><td class="num">020****1180</td><td>华东通信</td><td class="right num">00:21</td><td class="right num">¥0.12</td><td>接通</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== B 账户 ===================== -->
+<section class="frame b" data-v="b" data-s="accounts" hidden>
+  <aside class="rail">
+    <div class="brand">gvos <small>运营台</small></div>
+    <nav>
+      <div class="glabel">概览</div>
+      <button class="item" data-go="dash">工作台</button>
+      <button class="item" data-pending="实时看板">实时看板</button>
+      <button class="item" data-pending="告警中心">告警中心 <span class="badge">3</span></button>
+      <div class="glabel">客户与账务</div>
+      <button class="item on" data-go="accounts">账户</button>
+      <div class="glabel">费率与路由</div>
+      <button class="item" data-pending="费率表">费率表</button>
+      <button class="item" data-pending="网关 / LCR">网关 / LCR</button>
+      <button class="item" data-pending="DID">DID</button>
+      <div class="glabel">话单与媒体</div>
+      <button class="item" data-pending="CDR 查询">CDR 查询</button>
+      <button class="item" data-pending="录音">录音</button>
+      <button class="item" data-pending="任务中心">任务中心</button>
+      <div class="glabel">风控与准入</div>
+      <button class="item" data-pending="风控与准入">风控与准入</button>
+      <div class="glabel">运营工具</div>
+      <button class="item" data-pending="注册镜像">注册镜像</button>
+      <button class="item" data-pending="强制拆线">强制拆线</button>
+      <button class="item" data-pending="报表">报表</button>
+      <button class="item" data-pending="Webhook">Webhook</button>
+      <button class="item" data-pending="AXB 隐私号">AXB 隐私号</button>
+      <div class="glabel">系统</div>
+      <button class="item" data-pending="API Key">API Key</button>
+      <button class="item" data-pending="操作员与角色">操作员与角色</button>
+      <button class="item" data-pending="系统信息">系统信息</button>
+      <button class="item" data-pending="审批 / 工单">审批 / 工单 <span class="badge">4</span></button>
+      <button class="item" data-pending="操作审计">操作审计</button>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="crumb">账户</span>
+      <span class="top-gap"></span>
+      <span class="status"><i class="dot"></i>core 正常</span>
+      <button class="textbtn" type="button">EN</button>
+      <span class="avatar">OP</span>
+    </header>
+    <div class="content">
+      <div class="page-h">
+        <div>
+          <div class="kicker">客户与账务 · 1,204 户</div>
+          <h1>账户</h1>
+        </div>
+        <button class="primary" type="button">充值调账</button>
+      </div>
+      <div class="filters">
+        <input type="text" placeholder="搜索名称或 ID" />
+        <input class="short" type="text" placeholder="父账户 ID" />
+        <label class="check"><input type="checkbox" /> 仅根账户</label>
+        <span class="top-gap"></span>
+        <button class="ghost" type="button">刷新</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>账户 ID</th><th>名称</th><th>父账户</th><th>费率组</th><th>类型</th>
+              <th class="right">余额</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">1001</td><td>华东通信</td><td>—</td><td>CN-STD</td><td>预付</td><td class="right num">¥12,480.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1008</td><td class="child">上海分公司</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>后付</td><td class="right num">¥50,000.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1042</td><td>北方云呼</td><td>—</td><td>CN-NORTH</td><td>预付</td><td class="right num low">¥860.20</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1107</td><td>跨境专线</td><td>—</td><td>INTL</td><td>后付</td><td class="right num">¥8,400.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1188</td><td>客服外包 A</td><td>—</td><td>CS-PKG</td><td>预付</td><td class="right num">¥3,200.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1210</td><td class="child">杭州节点</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>预付</td><td class="right num low">¥640.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+            <tr><td class="num">1302</td><td>广州云呼</td><td>—</td><td>CN-SOUTH</td><td>预付</td><td class="right num">¥22,150.50</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== B 登录 ===================== -->
+<section class="frame b login" data-v="b" data-s="login" hidden>
+  <form class="form" onsubmit="return false">
+    <div class="brandline">gvos <span class="kicker">运营台</span></div>
+    <h1>登录</h1>
+    <p class="lead">管理与运营平台</p>
+    <label class="field">用户名<input type="text" autocomplete="off" /></label>
+    <label class="field">密码<input type="password" autocomplete="off" /></label>
+    <button class="primary" type="button">登录</button>
+    <p class="fine">运营人员与租户使用同一入口<br/>English</p>
+  </form>
+</section>
+
+<!-- ===================== C 工作台 ===================== -->
+<section class="frame c" data-v="c" data-s="dash" hidden>
+  <header class="ctop">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      gvos
+    </div>
+    <nav class="domains">
+      <button class="domain on" type="button" data-go="dash">概览</button>
+      <button class="domain" type="button" data-go="accounts">账务</button>
+      <button class="domain" type="button" data-pending="费率与路由">路由</button>
+      <button class="domain" type="button" data-pending="话单与媒体">话单</button>
+      <button class="domain" type="button" data-pending="风控与准入">风控</button>
+      <button class="domain" type="button" data-pending="运营工具">工具</button>
+      <button class="domain" type="button" data-pending="系统">系统</button>
+    </nav>
+    <span class="top-gap"></span>
+    <button class="csearch" type="button">搜索账户、网关、Call ID</button>
+    <span class="status"><i class="dot"></i>core 正常</span>
+    <span class="avatar">OP</span>
+  </header>
+  <div class="sub">
+    <button class="on" type="button" data-go="dash">工作台</button>
+    <button type="button" data-pending="实时看板">实时看板</button>
+    <button type="button" data-pending="告警中心">告警中心<em>3</em></button>
+    <span class="top-gap"></span>
+    <span class="persona">财务视角</span>
+  </div>
+  <div class="cbody">
+    <div class="cmain">
+      <div class="hero-inline">
+        <div>
+          <div class="kicker">当前通话 · 较上一小时 +6</div>
+          <div class="hero-num">128</div>
+        </div>
+        <div class="minis">
+          <div><span>今日话单</span><b>48,291</b></div>
+          <div><span>接通率</span><b class="warn">97.6%</b></div>
+          <div><span>今日消费</span><b>¥186,420</b></div>
+          <div><span>运行</span><b>14 天 6 时</b></div>
+        </div>
+      </div>
+      <section class="panel">
+        <div class="panel-h">今日通话量</div>
+        <div class="chart">
+          <svg viewBox="0 0 640 180" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="40" x2="640" y2="40" stroke="#e6e8e6" />
+            <line x1="0" y1="90" x2="640" y2="90" stroke="#e6e8e6" />
+            <line x1="0" y1="140" x2="640" y2="140" stroke="#e6e8e6" />
+            <path d="M0 137 L58 128 L116 132 L175 119 L233 107 L291 90 L349 67 L407 37 L466 20 L524 55 L582 43 L640 85 L640 180 L0 180 Z" fill="#0f6e56" opacity="0.12"/>
+            <polyline points="0,137 58,128 116,132 175,119 233,107 291,90 349,67 407,37 466,20 524,55 582,43 640,85" fill="none" stroke="#0f6e56" stroke-width="2"/>
+          </svg>
+          <div class="hours"><span>08</span><span>09</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span></div>
+        </div>
+        <div class="cap">示意数据 · 11 月 30 日 08:00–19:00 · 峰值出现在 16 时</div>
+      </section>
+    </div>
+    <aside class="queue">
+      <div class="panel-h">待处理</div>
+      <button class="qrow" type="button" data-pending="审批 / 工单"><div><b>充值待审批</b><span>最大一笔 ¥20,000 · 华东通信</span></div><span class="n">4</span></button>
+      <button class="qrow" type="button" data-pending="告警中心"><div><b>告警未恢复</b><span>gw-sh-03 接通率 81%</span></div><span class="n">3</span></button>
+      <button class="qrow" type="button" data-go="accounts"><div><b>低余额账户</b><span>低于 ¥1,000</span></div><span class="n">7</span></button>
+      <button class="qrow" type="button" data-pending="网关 / LCR"><div><b>网关降级</b><span>gw-sh-03、gw-sz-02</span></div><span class="n">2</span></button>
+    </aside>
+  </div>
+</section>
+
+<!-- ===================== C 账户 ===================== -->
+<section class="frame c accounts" data-v="c" data-s="accounts" hidden>
+  <header class="ctop">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      gvos
+    </div>
+    <nav class="domains">
+      <button class="domain" type="button" data-go="dash">概览</button>
+      <button class="domain on" type="button" data-go="accounts">账务</button>
+      <button class="domain" type="button" data-pending="费率与路由">路由</button>
+      <button class="domain" type="button" data-pending="话单与媒体">话单</button>
+      <button class="domain" type="button" data-pending="风控与准入">风控</button>
+      <button class="domain" type="button" data-pending="运营工具">工具</button>
+      <button class="domain" type="button" data-pending="系统">系统</button>
+    </nav>
+    <span class="top-gap"></span>
+    <button class="csearch" type="button">搜索账户、网关、Call ID</button>
+    <span class="status"><i class="dot"></i>core 正常</span>
+    <span class="avatar">OP</span>
+  </header>
+  <div class="sub">
+    <span class="h">账户</span>
+    <input type="text" placeholder="搜索名称或 ID" />
+    <input type="text" placeholder="父账户 ID" style="width:120px" />
+    <label class="check"><input type="checkbox" /> 仅根账户</label>
+    <span class="count">1,204 户</span>
+    <span class="top-gap"></span>
+    <button class="ghost" type="button">刷新</button>
+    <button class="primary" type="button">充值调账</button>
+  </div>
+  <div class="cbody">
+    <div class="sheet">
+      <table>
+        <thead>
+          <tr>
+            <th>账户 ID</th><th>名称</th><th>父账户</th><th>费率组</th><th>类型</th>
+            <th class="right">余额</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="num">1001</td><td>华东通信</td><td>—</td><td>CN-STD</td><td>预付</td><td class="right num">¥12,480.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1008</td><td class="child">上海分公司</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>后付</td><td class="right num">¥50,000.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1042</td><td>北方云呼</td><td>—</td><td>CN-NORTH</td><td>预付</td><td class="right num low">¥860.20</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1107</td><td>跨境专线</td><td>—</td><td>INTL</td><td>后付</td><td class="right num">¥8,400.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1188</td><td>客服外包 A</td><td>—</td><td>CS-PKG</td><td>预付</td><td class="right num">¥3,200.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1210</td><td class="child">杭州节点</td><td><button class="linkish" type="button">1001</button></td><td>CN-STD</td><td>预付</td><td class="right num low">¥640.00</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+          <tr><td class="num">1302</td><td>广州云呼</td><td>—</td><td>CN-SOUTH</td><td>预付</td><td class="right num">¥22,150.50</td><td class="ops"><button class="linkish" type="button">充值</button><button class="linkish" type="button">详情</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== C 登录 ===================== -->
+<section class="frame c login" data-v="c" data-s="login" hidden>
+  <header class="ctop">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0f6e56"/><path d="M3.5 11.5V8.5M8 11.5V5M12.5 11.5V3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      gvos
+    </div>
+  </header>
+  <div class="stage">
+    <form class="card form" onsubmit="return false">
+      <h1>登录</h1>
+      <p class="lead">管理与运营平台</p>
+      <label class="field">用户名<input type="text" autocomplete="off" /></label>
+      <label class="field">密码<input type="password" autocomplete="off" /></label>
+      <button class="primary" type="button">登录</button>
+      <button class="textbtn locale" type="button">English</button>
+    </form>
+  </div>
+</section>
+
+</div>
+<script>
+const theses = {
+  a: '夜航：深色导航始终展开，工作区只放数字、告警和正在进行的通话。',
+  b: '账册：全浅色细线。金额和话单是第一公民，按钮用近黑，绿色只表示正常和余额。',
+  c: '顶栏：取消左侧手风琴。七个业务域放在顶部，列表和图表拿到整行宽度。'
+}
+let variant = 'a'
+let screen = 'dash'
+let noteTimer
+
+function apply() {
+  document.querySelectorAll('.frame').forEach((el) => {
+    el.hidden = !(el.dataset.v === variant && el.dataset.s === screen)
+  })
+  document.querySelectorAll('#variants button').forEach((b) => b.classList.toggle('on', b.dataset.v === variant))
+  document.querySelectorAll('#screens button').forEach((b) => b.classList.toggle('on', b.dataset.s === screen))
+  document.getElementById('thesis').textContent = theses[variant]
+}
+
+document.getElementById('variants').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  variant = b.dataset.v
+  apply()
+})
+document.getElementById('screens').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  screen = b.dataset.s
+  apply()
+})
+document.getElementById('stage').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]')
+  if (go) {
+    screen = go.dataset.go
+    apply()
+    return
+  }
+  const pending = e.target.closest('[data-pending]')
+  if (!pending) return
+  const note = document.getElementById('note')
+  note.hidden = false
+  note.textContent = '「' + pending.dataset.pending + '」会沿用这一版骨架，选定后再做具体页面。'
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => { note.hidden = true }, 2200)
+})
+apply()
+</script>
+</body>
+</html>

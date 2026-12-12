@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,6 +54,48 @@ func TestLoginTimingGuard(t *testing.T) {
 	}
 }
 
+// safeRecorder wraps an httptest.ResponseRecorder so an SSE test can
+// poll the body WHILE the handler goroutine writes it. The recorder's
+// Body is a plain bytes.Buffer and its reads bypass the recorder's own
+// lock — the raw poll raced the stream writes under -race.
+type safeRecorder struct {
+	mu  sync.Mutex
+	rec *httptest.ResponseRecorder
+}
+
+func (s *safeRecorder) Header() http.Header { return s.rec.Header() }
+
+func (s *safeRecorder) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rec.Write(p)
+}
+
+func (s *safeRecorder) WriteHeader(code int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rec.WriteHeader(code)
+}
+
+// Flush keeps the http.Flusher contract the SSE handler asserts.
+func (s *safeRecorder) Flush() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rec.Flush()
+}
+
+func (s *safeRecorder) body() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rec.Body.String()
+}
+
+func (s *safeRecorder) contentType() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rec.Header().Get("Content-Type")
+}
+
 // SSE query-token fallback must ONLY work on the stream route.
 func TestQueryTokenScope(t *testing.T) {
 	core := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -75,9 +118,10 @@ func TestQueryTokenScope(t *testing.T) {
 
 	// Stream route with query token: accepted and upgraded. The
 	// handler blocks until the stream closes — cancel the request
-	// context and run it on a goroutine, then sample the prefix.
+	// context and run it on a goroutine, then sample the prefix
+	// through the mutex-guarded recorder.
 	ctx, cancel := context.WithCancel(context.Background())
-	rec2 := httptest.NewRecorder()
+	rec2 := &safeRecorder{rec: httptest.NewRecorder()}
 	req2 := httptest.NewRequest("GET", "/api/v1/ops/realtime/stream?access_token="+tok, nil).WithContext(ctx)
 	done := make(chan struct{})
 	go func() {
@@ -86,16 +130,16 @@ func TestQueryTokenScope(t *testing.T) {
 	}()
 	// The hello frame lands within milliseconds.
 	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && !strings.Contains(rec2.Body.String(), "event: hello") {
+	for time.Now().Before(deadline) && !strings.Contains(rec2.body(), "event: hello") {
 		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
 	<-done
-	if !strings.Contains(rec2.Body.String(), "event: hello") {
-		t.Fatalf("stream did not send hello: %s", rec2.Body.String())
+	if !strings.Contains(rec2.body(), "event: hello") {
+		t.Fatalf("stream did not send hello: %s", rec2.body())
 	}
-	if !strings.Contains(rec2.Header().Get("Content-Type"), "text/event-stream") {
-		t.Fatalf("expected SSE content type, got %s", rec2.Header().Get("Content-Type"))
+	if !strings.Contains(rec2.contentType(), "text/event-stream") {
+		t.Fatalf("expected SSE content type, got %s", rec2.contentType())
 	}
 }
 

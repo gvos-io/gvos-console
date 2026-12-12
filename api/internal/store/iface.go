@@ -40,6 +40,9 @@ type Store interface {
 	// Housekeeping (data-model §7).
 	DeleteExpiredIdem(ctx context.Context) (int64, error)
 	DeleteStaleTasks(ctx context.Context, retention time.Duration) (int64, error)
+	// FailStaleRunningTasks fails 'running' tasks abandoned by a dead
+	// worker (crash/deploy) once they exceed the runtime limit.
+	FailStaleRunningTasks(ctx context.Context, olderThan time.Duration) (int64, error)
 
 	// Alerts (FR-RT-002).
 	UpsertAlert(ctx context.Context, a *Alert) error

@@ -30,6 +30,13 @@ type Config struct {
 
 	IdempotencyTTL time.Duration // default 24h
 	StatsCacheTTL  time.Duration // default 10s
+
+	// TrustedProxies are the reverse-proxy addresses (IP or CIDR) whose
+	// X-Forwarded-For is believed for client-IP attribution (login
+	// lockout). Empty = XFF is ignored entirely and the peer address is
+	// the client — trusting an unconfigured proxy lets anyone rotate the
+	// header and dodge the lockout (env CONSOLE_TRUSTED_PROXIES).
+	TrustedProxies []string
 }
 
 func Load() (*Config, error) {
@@ -61,6 +68,13 @@ func Load() (*Config, error) {
 		for _, o := range strings.Split(v, ",") {
 			if o = strings.TrimSpace(o); o != "" {
 				cfg.CORSOrigins = append(cfg.CORSOrigins, o)
+			}
+		}
+	}
+	if v := os.Getenv("CONSOLE_TRUSTED_PROXIES"); v != "" {
+		for _, p := range strings.Split(v, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				cfg.TrustedProxies = append(cfg.TrustedProxies, p)
 			}
 		}
 	}

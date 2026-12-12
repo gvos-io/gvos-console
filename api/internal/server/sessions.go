@@ -18,9 +18,10 @@ const (
 	loginFailWindow = 15 * time.Minute
 	refreshTokenTTL = 7 * 24 * time.Hour
 
-	redisKeyLogin   = "gvos:console:login:fail:" // + ip + ":" + user
-	redisKeySession = "gvos:console:session:"    // + jti
-	redisKeyRefresh = "gvos:console:refresh:"    // + token
+	redisKeyLogin   = "gvos:console:login:fail:"  // + ip + ":" + user
+	redisKeySession = "gvos:console:session:"     // + jti
+	redisKeyRefresh = "gvos:console:refresh:"     // + token
+	redisKeyUser    = "gvos:console:userrevoked:" // + userID (access-token kill switch)
 )
 
 type refreshRec struct {
@@ -42,6 +43,16 @@ type SessionGate interface {
 	IssueRefresh(userID, username, tenantID string, roles, perms []string) string
 	ConsumeRefresh(tok string) (*refreshRec, bool)
 	RevokeRefresh(tok string)
+	// RevokeUserRefresh drops every refresh token of one user (admin
+	// disable / password reset): without it a disabled operator could
+	// keep minting access tokens for the refresh token's whole 7-day
+	// life.
+	RevokeUserRefresh(userID string)
+	// RevokeUser kills a user's ALREADY-ISSUED access tokens (they
+	// live 8h; a disable or password reset must take effect now, not
+	// at expiry). IsUserRevoked is checked in the auth guards.
+	RevokeUser(userID string, until time.Time)
+	IsUserRevoked(userID string) bool
 	Backend() string // "memory" | "redis"
 }
 
@@ -76,17 +87,20 @@ type loginBucket struct {
 }
 
 type memSessionGate struct {
-	mu      sync.Mutex
-	login   map[string]*loginBucket
-	revoked map[string]time.Time
-	refresh map[string]*refreshRec
+	mu          sync.Mutex
+	login       map[string]*loginBucket
+	revoked     map[string]time.Time
+	refresh     map[string]*refreshRec
+	userRevoked map[string]time.Time // userID -> access tokens dead until
+	lastSweep   time.Time
 }
 
 func newMemSessionGate() *memSessionGate {
 	return &memSessionGate{
-		login:   map[string]*loginBucket{},
-		revoked: map[string]time.Time{},
-		refresh: map[string]*refreshRec{},
+		login:       map[string]*loginBucket{},
+		revoked:     map[string]time.Time{},
+		refresh:     map[string]*refreshRec{},
+		userRevoked: map[string]time.Time{},
 	}
 }
 
@@ -124,6 +138,7 @@ func (g *memSessionGate) RecordFail(ip, user string) {
 	if b.fails >= loginFailLimit {
 		b.until = now.Add(loginFailWindow)
 	}
+	g.sweepLocked(now)
 }
 
 func (g *memSessionGate) RecordSuccess(ip, user string) {
@@ -173,7 +188,42 @@ func (g *memSessionGate) IssueRefresh(userID, username, tenantID string, roles, 
 		Roles: append([]string{}, roles...), Perms: append([]string{}, perms...),
 		Expires: time.Now().Add(refreshTokenTTL).Unix(),
 	}
+	g.sweepLocked(time.Now())
 	return tok
+}
+
+// sweepLocked drops entries that can never matter again: login
+// buckets whose window (and lock) expired, refresh records past
+// their TTL, user revocations past their horizon. Amortized to one
+// pass per minute — the maps only ever grew before, one entry per
+// (ip,user) pair or abandoned login for the life of the process.
+// Caller holds g.mu.
+func (g *memSessionGate) sweepLocked(now time.Time) {
+	if !g.lastSweep.IsZero() && now.Sub(g.lastSweep) < time.Minute {
+		return
+	}
+	g.lastSweep = now
+	for k, b := range g.login {
+		lockDone := b.until.IsZero() || now.After(b.until)
+		if lockDone && now.Sub(b.window) > loginFailWindow {
+			delete(g.login, k)
+		}
+	}
+	for tok, rec := range g.refresh {
+		if now.Unix() > rec.Expires {
+			delete(g.refresh, tok)
+		}
+	}
+	for id, exp := range g.userRevoked {
+		if now.After(exp) {
+			delete(g.userRevoked, id)
+		}
+	}
+	for id, exp := range g.revoked {
+		if now.After(exp) {
+			delete(g.revoked, id)
+		}
+	}
 }
 
 func (g *memSessionGate) ConsumeRefresh(tok string) (*refreshRec, bool) {
@@ -195,6 +245,42 @@ func (g *memSessionGate) RevokeRefresh(tok string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	delete(g.refresh, tok)
+}
+
+func (g *memSessionGate) RevokeUserRefresh(userID string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for tok, rec := range g.refresh {
+		if rec.UserID == userID {
+			delete(g.refresh, tok)
+		}
+	}
+}
+
+func (g *memSessionGate) RevokeUser(userID string, until time.Time) {
+	if userID == "" {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.userRevoked[userID] = until
+}
+
+func (g *memSessionGate) IsUserRevoked(userID string) bool {
+	if userID == "" {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	exp, ok := g.userRevoked[userID]
+	if !ok {
+		return false
+	}
+	if time.Now().After(exp) {
+		delete(g.userRevoked, userID)
+		return false
+	}
+	return true
 }
 
 // ---------------------------------------------------------------------------
@@ -311,4 +397,59 @@ func (g *redisSessionGate) RevokeRefresh(tok string) {
 	ctx, cancel := g.ctx()
 	defer cancel()
 	_ = g.rdb.Del(ctx, redisKeyRefresh+tok).Err()
+}
+
+// RevokeUserRefresh scans the refresh keyspace and drops every token
+// of the user. Revocation is rare (admin disable / password reset)
+// and the keyspace holds one entry per live session, so a SCAN is
+// acceptable; a longer budget than the hot-path ctx guards a big
+// keyspace.
+func (g *redisSessionGate) RevokeUserRefresh(userID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var cursor uint64
+	for {
+		keys, next, err := g.rdb.Scan(ctx, cursor, redisKeyRefresh+"*", 512).Result()
+		if err != nil {
+			log.Printf("revoke user refresh: scan: %v", err)
+			return
+		}
+		for _, k := range keys {
+			val, err := g.rdb.Get(ctx, k).Result()
+			if err != nil {
+				continue // expired between SCAN and GET
+			}
+			var rec refreshRec
+			if json.Unmarshal([]byte(val), &rec) == nil && rec.UserID == userID {
+				_ = g.rdb.Del(ctx, k).Err()
+			}
+		}
+		cursor = next
+		if cursor == 0 {
+			return
+		}
+	}
+}
+
+func (g *redisSessionGate) RevokeUser(userID string, until time.Time) {
+	if userID == "" {
+		return
+	}
+	ctx, cancel := g.ctx()
+	defer cancel()
+	ttl := time.Until(until)
+	if ttl <= 0 {
+		return
+	}
+	_ = g.rdb.Set(ctx, redisKeyUser+userID, "1", ttl).Err()
+}
+
+func (g *redisSessionGate) IsUserRevoked(userID string) bool {
+	if userID == "" {
+		return false
+	}
+	ctx, cancel := g.ctx()
+	defer cancel()
+	n, err := g.rdb.Exists(ctx, redisKeyUser+userID).Result()
+	return err == nil && n > 0
 }

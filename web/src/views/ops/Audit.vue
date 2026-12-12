@@ -65,7 +65,12 @@ const loading = ref(false)
 const errorText = ref('')
 const actionFilter = ref('')
 
+// Response-ordering guard: a filter switch while the previous page is
+// in flight must not let the stale response land in the table.
+let loadSeq = 0
+
 async function load(cursor?: string) {
+  const seq = ++loadSeq
   loading.value = true
   errorText.value = ''
   try {
@@ -74,14 +79,16 @@ async function load(cursor?: string) {
       limit: 50,
       action: actionFilter.value || undefined,
     })
+    if (seq !== loadSeq) return
     if (cursor) rows.value.push(...page.items)
     else rows.value = page.items
     nextCursor.value = page.next_cursor
   } catch (err) {
+    if (seq !== loadSeq) return
     errorText.value = errText(err)
     Message.error(errText(err))
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 

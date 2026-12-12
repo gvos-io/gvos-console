@@ -4,10 +4,17 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// ErrUnknownRole is returned when a role code does not exist in
+// console_roles. Handlers map it to 400 — an unknown role is caller
+// input, not a server fault (it used to surface as a bare pgx
+// ErrNoRows and answer 500).
+var ErrUnknownRole = errors.New("unknown role")
 
 // ListUsers returns operators with roles aggregated (jsonb).
 func (s *PGStore) ListUsers(ctx context.Context) ([]map[string]any, error) {
@@ -64,7 +71,7 @@ func (s *PGStore) CreateUser(ctx context.Context, u *User) error {
 		if err := tx.QueryRow(ctx,
 			`SELECT id FROM console_roles WHERE code = $1`, role).Scan(&roleID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return errors.New("unknown role " + role)
+				return fmt.Errorf("%w %q", ErrUnknownRole, role)
 			}
 			return err
 		}
@@ -132,6 +139,9 @@ func (s *PGStore) UpdateUser(ctx context.Context, id string, displayName, status
 			var roleID string
 			if err := tx.QueryRow(ctx,
 				`SELECT id FROM console_roles WHERE code = $1`, role).Scan(&roleID); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fmt.Errorf("%w %q", ErrUnknownRole, role)
+				}
 				return err
 			}
 			if _, err := tx.Exec(ctx,

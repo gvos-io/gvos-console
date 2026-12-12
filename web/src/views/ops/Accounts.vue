@@ -171,7 +171,12 @@ function filterParent(id: string) {
   reload()
 }
 
+// Response-ordering guard: a filter/keyword change while the previous
+// request is in flight must not let the stale response land last.
+let reloadSeq = 0
+
 async function reload() {
+  const seq = ++reloadSeq
   loading.value = true
   errorText.value = ''
   try {
@@ -180,12 +185,14 @@ async function reload() {
     if (rootsOnly.value) params.roots = '1'
     if (keyword.value.trim()) params.q = keyword.value.trim()
     const page = await opsApi.accounts(params)
+    if (seq !== reloadSeq) return
     accounts.value = page.items ?? []
   } catch (err) {
+    if (seq !== reloadSeq) return
     errorText.value = errText(err)
     Message.error(errorText.value)
   } finally {
-    loading.value = false
+    if (seq === reloadSeq) loading.value = false
   }
 }
 
