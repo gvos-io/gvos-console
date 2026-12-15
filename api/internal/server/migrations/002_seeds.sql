@@ -31,15 +31,8 @@ INSERT INTO console_permissions (id, code, name, module) VALUES
   (gen_random_uuid(), 'ops.teardown.write',    '强制拆线',     'teardown'),
   (gen_random_uuid(), 'ops.keys.write',        'API Key管理',  'keys'),
   (gen_random_uuid(), 'ops.system.read',       '系统信息',     'system'),
-  (gen_random_uuid(), 'ops.system.write',      '系统设置',     'system'),
   (gen_random_uuid(), 'ops.audit.read',        '审计查看',     'audit'),
-  (gen_random_uuid(), 'ops.users.admin',       '操作员管理',   'users'),
-  (gen_random_uuid(), 'portal.dashboard.read', '门户概览',     'portal'),
-  (gen_random_uuid(), 'portal.accounts.read',  '门户子账户',   'portal'),
-  (gen_random_uuid(), 'portal.cdr.read',       '门户话单',     'portal'),
-  (gen_random_uuid(), 'portal.packages.read',  '门户套餐用量', 'portal'),
-  (gen_random_uuid(), 'portal.webhooks.read',  '门户Webhook读','portal'),
-  (gen_random_uuid(), 'portal.webhooks.write', '门户Webhook写','portal')
+  (gen_random_uuid(), 'ops.users.admin',       '操作员管理',   'users')
 ON CONFLICT (code) DO NOTHING;
 
 -- The wildcard pseudo-permission for super_admin.
@@ -91,7 +84,5 @@ SELECT r.id, p.id FROM console_roles r, console_permissions p
 WHERE r.code = 'auditor' AND (p.code LIKE 'ops.%.read' OR p.code = 'ops.audit.read')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO console_role_permissions (role_id, permission_id)
-SELECT r.id, p.id FROM console_roles r, console_permissions p
-WHERE r.code = 'tenant_admin' AND p.code LIKE 'portal.%'
-ON CONFLICT DO NOTHING;
+-- tenant_admin carries no permission codes: the portal plane is gated by
+-- tenant_id (RequirePortal), not by per-code permissions (2026-12 cleanup).

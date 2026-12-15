@@ -16,14 +16,20 @@ import (
 )
 
 // ApprovalCreate: POST /api/v1/ops/approvals  {kind:"topup", account_id, delta, reason, note}
+//
+// delta is kept as the client's raw JSON literal end-to-end (create →
+// jsonb payload → decide → core topup): routing the money amount
+// through float64 reformats/truncates it, while core's contract is a
+// 4-decimal fixed-point number. The float64 parse below VALIDATES
+// only (finite, non-zero) — it is never re-serialized.
 func (a *App) ApprovalCreate(w http.ResponseWriter, r *http.Request) {
 	claims := rbac.ClaimsFrom(r)
 	var req struct {
-		Kind      string  `json:"kind"`
-		AccountID string  `json:"account_id"`
-		Delta     float64 `json:"delta"`
-		Reason    string  `json:"reason"`
-		Note      string  `json:"note"`
+		Kind      string          `json:"kind"`
+		AccountID string          `json:"account_id"`
+		Delta     json.RawMessage `json:"delta"`
+		Reason    string          `json:"reason"`
+		Note      string          `json:"note"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil || req.AccountID == "" {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "account_id required")
@@ -36,10 +42,12 @@ func (a *App) ApprovalCreate(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "unsupported kind")
 		return
 	}
-	if req.Delta == 0 {
+	var deltaF float64
+	if len(req.Delta) == 0 || json.Unmarshal(req.Delta, &deltaF) != nil || deltaF == 0 {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "non-zero delta required")
 		return
 	}
+	// RawMessage values marshal back as the exact stored literals.
 	payload, _ := json.Marshal(map[string]any{"delta": req.Delta, "reason": req.Reason})
 	row := &store.Approval{
 		ID: uuid.NewString(), Kind: req.Kind, RequestedBy: claims.Sub,
@@ -98,11 +106,22 @@ func (a *App) ApprovalDecide(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Decision == "approved" && row.Kind == "topup" {
+		// Forward the payload's money fields as stored literals
+		// (json.RawMessage): no float64 round trip. Legacy rows stored
+		// {"delta":<number>} unmarshal into RawMessage unchanged — a
+		// JSON number literal is captured verbatim, and PG's jsonb
+		// keeps decimal scale exactly.
 		var pay struct {
-			Delta  float64 `json:"delta"`
-			Reason string  `json:"reason"`
+			Delta  json.RawMessage `json:"delta"`
+			Reason json.RawMessage `json:"reason"`
 		}
-		_ = json.Unmarshal(row.Payload, &pay)
+		if err := json.Unmarshal(row.Payload, &pay); err != nil || len(pay.Delta) == 0 {
+			httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "approval payload unreadable")
+			return
+		}
+		if len(pay.Reason) == 0 {
+			pay.Reason = json.RawMessage(`""`) // legacy rows without a reason
+		}
 		body, _ := json.Marshal(map[string]any{"delta": pay.Delta, "reason": pay.Reason})
 		idem := "approval-" + row.ID
 		resp, coreErr := a.core.Do(r.Context(), http.MethodPost,

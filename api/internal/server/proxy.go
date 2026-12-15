@@ -54,6 +54,11 @@ func (a *App) forward(w http.ResponseWriter, resp *coreclient.Response, err erro
 
 // proxyWrite is the write path: forwards the body, audits outcome.
 // action feeds the audit trail; resource id comes from the path.
+// The client's Idempotency-Key (when present) is forwarded verbatim —
+// same contract as proxyMoney: core endpoints wrapped in withIdempotency
+// (packages, webhooks, keys, ...) dedupe browser retries through the
+// proxy; endpoints without it ignore the header. Overlong keys are
+// rejected with 400 before any upstream call.
 func (a *App) proxyWrite(w http.ResponseWriter, r *http.Request, action string) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
 	if err != nil {
@@ -61,8 +66,14 @@ func (a *App) proxyWrite(w http.ResponseWriter, r *http.Request, action string) 
 		return
 	}
 
+	idemKey := r.Header.Get("Idempotency-Key")
+	if len(idemKey) > 128 {
+		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "idempotency key too long")
+		return
+	}
+
 	resp, coreErr := a.core.Do(r.Context(), r.Method, corePath(r), body,
-		httpx.RequestIDFrom(r.Context()), "", "")
+		httpx.RequestIDFrom(r.Context()), idemKey, "")
 
 	if coreErr != nil {
 		if resp == nil {

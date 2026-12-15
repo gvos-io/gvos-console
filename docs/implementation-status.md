@@ -169,7 +169,7 @@
 | FR-TEAR-001 | done | core Admin teardown + console UI；BFF 仍保留 NATS 回退 |
 | FR-WH-001 投递 | done | core deliveries/replay + console Webhook 页 |
 | FR-ACCT 过滤 | done | core `parent_id`/`roots`/`q` + items 双键；console 父账户列与缩进 |
-| M3 硬化 | done | 登录锁定/refresh/JTI 吊销；`/metrics`+traceparent；OIDC 发现端点；账户 CSV；审批/备注/工单；深白标；门户 cdr-stream |
+| M3 硬化 | done | 登录锁定/refresh/JTI 吊销；`/metrics`+traceparent；账户 CSV；审批/备注/工单；深白标；门户 cdr-stream（OIDC 发现端点为半成品，2026-12 已移除） |
 | 真 core 冒烟 | done | 2026-11-27：内存 core `:28081` · `scripts/smoke-core-admin.ps1` 7/7 PASS（见 `docs/smoke-core-admin.md`） |
 | 会话多副本 | done | `REDIS_URL` → Redis 会话门（锁定/JTI/refresh）；空或不可达回退 memory；`/system/info` 暴露 `session_backend` |
 | FR-PORTAL-001 | done | 门户登录隔离（双向 403 实测） |

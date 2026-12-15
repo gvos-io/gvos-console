@@ -4,8 +4,10 @@
 package server
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -30,6 +32,45 @@ func (a *App) UserList(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// tenantOK reconciles a console_users.tenant_id against core's
+// tenant registry before it is written (the column is free text;
+// without this check an operator could be bound to a tenant that
+// does not exist and silently see nothing / the wrong scope).
+// Fail-closed: if core cannot ANSWER (unreachable, error, unreadable
+// list) the binding is refused with 503 CORE_UNAVAILABLE — isolation
+// beats availability. Unknown tenant → 400 TENANT_NOT_FOUND.
+// Returns true when the tenant exists; otherwise it has already
+// written the error response. Empty tenant IDs (ops users) are the
+// caller's no-op case and must not reach here.
+func (a *App) tenantOK(w http.ResponseWriter, r *http.Request, tenantID string) bool {
+	resp, err := a.core.GetJSON(r.Context(), "/v1/admin/tenants",
+		httpx.RequestIDFrom(r.Context()))
+	if err != nil || resp == nil || resp.Status != http.StatusOK {
+		if err == nil {
+			err = fmt.Errorf("core tenant list returned %d", resp.Status)
+		}
+		httpx.CoreUnavailable(w, err)
+		return false
+	}
+	var page struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(resp.Body, &page); err != nil {
+		httpx.CoreUnavailable(w, fmt.Errorf("core tenant list unreadable: %w", err))
+		return false
+	}
+	for _, t := range page.Items {
+		if t.ID == tenantID {
+			return true
+		}
+	}
+	httpx.Error(w, http.StatusBadRequest, "TENANT_NOT_FOUND",
+		"tenant does not exist in core: "+tenantID)
+	return false
+}
+
 // UserCreate creates an operator with a role code list.
 // POST /api/v1/users {"username","password","display_name","roles":[],"tenant_id"?}
 func (a *App) UserCreate(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +86,10 @@ func (a *App) UserCreate(w http.ResponseWriter, r *http.Request) {
 		req.Username == "" || len(req.Password) < 8 || len(req.Roles) == 0 {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST",
 			"username, password (≥8 chars) and at least one role required")
+		return
+	}
+	// Write-time tenant validation (fail-closed; empty = ops user).
+	if req.TenantID != "" && !a.tenantOK(w, r, req.TenantID) {
 		return
 	}
 
@@ -96,6 +141,12 @@ func (a *App) UserUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Status != nil && *req.Status != "active" && *req.Status != "disabled" {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "status must be active|disabled")
+		return
+	}
+	// Re-binding a tenant goes through the same fail-closed check as
+	// create; clearing the binding ("") is an ops-user demotion to
+	// no tenant and needs no core lookup.
+	if req.TenantID != nil && *req.TenantID != "" && !a.tenantOK(w, r, *req.TenantID) {
 		return
 	}
 	if err := a.st.UpdateUser(r.Context(), id, req.DisplayName, req.Status,
@@ -160,9 +211,16 @@ func (a *App) UserResetPassword(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"temp_password": pw})
 }
 
-// newTempPassword: 16 hex chars from crypto/rand.
+// newTempPassword: 16 hex chars from crypto/rand (8 random bytes;
+// same length and [0-9a-f] charset contract as before, but the source
+// is genuinely unpredictable — the old value was two UUID strings,
+// whose v1/v4 mix still funnels through the uuid package, truncated).
 func newTempPassword() string {
-	return strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", "")[:16]
+	b, err := auth.RandomBytes(8)
+	if err != nil {
+		panic(err) // crypto/rand failure = process is broken
+	}
+	return hex.EncodeToString(b)
 }
 
 // RoleList lists roles with their permission codes.

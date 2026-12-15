@@ -62,5 +62,3 @@ func main() {
 	}
 	app.Close()
 }
-
-var _ = os.Exit // keep os import for future use

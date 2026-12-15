@@ -36,7 +36,6 @@
         </div>
         <div class="shortcut-grid">
           <button
-            v-if="can('portal.cdr.read')"
             type="button"
             class="shortcut"
             @click="router.push('/portal/cdrs')"
@@ -45,7 +44,6 @@
             <span>{{ t('dashboard.descCdrs') }}</span>
           </button>
           <button
-            v-if="can('portal.packages.read')"
             type="button"
             class="shortcut"
             @click="router.push('/portal/usage')"
@@ -54,7 +52,6 @@
             <span>{{ t('dashboard.descUsage') }}</span>
           </button>
           <button
-            v-if="can('portal.accounts.read')"
             type="button"
             class="shortcut"
             @click="router.push('/portal/accounts')"
@@ -63,7 +60,6 @@
             <span>{{ t('dashboard.descAccounts') }}</span>
           </button>
           <button
-            v-if="can('portal.webhooks.read')"
             type="button"
             class="shortcut"
             @click="router.push('/portal/webhooks')"
@@ -87,15 +83,9 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { portal, errText } from '@/api/portal'
-import { useSession } from '@/store/session'
 
 const { t } = useI18n()
 const router = useRouter()
-const session = useSession()
-
-function can(permission: string): boolean {
-  return session.can(permission)
-}
 
 const me = ref<{ tenant_id: string; name: string; credit: number } | null>(null)
 const stats = ref<{ calls: number; cost: number } | null>(null)

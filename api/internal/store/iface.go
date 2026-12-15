@@ -21,7 +21,8 @@ type Store interface {
 	TouchLogin(ctx context.Context, userID string) error
 	InsertAudit(ctx context.Context, a *AuditLog) error
 	ListAudits(ctx context.Context, actorID, action, cursor string, limit int) (*AuditPage, error)
-	GetIdem(ctx context.Context, userID, key, route string) (*IdemRecord, error)
+	// PutIdem is audit-only (the console no longer replays money
+	// responses — core's withIdempotency is the dedup authority).
 	PutIdem(ctx context.Context, rec *IdemRecord) error
 	Ping(ctx context.Context) error
 	Close()

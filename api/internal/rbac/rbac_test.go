@@ -80,7 +80,9 @@ func TestRequirePortalRejectsOpsUser(t *testing.T) {
 
 func TestRequirePortalAcceptsTenantUser(t *testing.T) {
 	m := newTestManager()
-	tok := token(t, m, "t-42", []string{"portal.dashboard.read"})
+	// Perms are irrelevant on the portal plane — the guard only asserts
+	// tenant_id (the portal.* permission codes were dropped as dead).
+	tok := token(t, m, "t-42", nil)
 	rec := do(t, RequirePortal(m)(ok200()), tok)
 	if rec.Code != 200 {
 		t.Fatalf("tenant user rejected: %d", rec.Code)

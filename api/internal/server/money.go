@@ -1,8 +1,16 @@
-// Money-route handler with console-side idempotency (FR-ACCT-003).
-// Layering: browser sends Idempotency-Key (or the BFF generates one
-// per form session); the same key+body replays the first response
-// from console PG without re-hitting core; core's own
-// withIdempotency is the final backstop.
+// Money-route handler (FR-ACCT-003).
+//
+// Idempotency authority lives in core: its money endpoints (account
+// create, topup) are wrapped in withIdempotency, so forwarding the
+// client's Idempotency-Key verbatim is what dedupes a browser retry.
+// Console keeps an AUDIT-ONLY record of keyed requests (key, request
+// hash, time, outcome summary) in console_idempotency_keys for
+// incident review — it never replays, 409s or blocks.
+//
+// A request WITHOUT a client key passes through untouched: the old
+// BFF-generated per-request UUID could never match the browser's
+// retry (every attempt minted a fresh key), so it deduped nothing at
+// either layer while polluting both idempotency registries.
 package server
 
 import (
@@ -12,15 +20,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/gvos-io/gvos-console/api/internal/audit"
 	"github.com/gvos-io/gvos-console/api/internal/httpx"
 	"github.com/gvos-io/gvos-console/api/internal/rbac"
 	"github.com/gvos-io/gvos-console/api/internal/store"
 )
 
-// idemTTL mirrors cfg.IdempotencyTTL (24h default).
+// idemTTL mirrors cfg.IdempotencyTTL (24h default): audit records age
+// out with the same horizon the hourly housekeeping sweep purges on.
 func (a *App) idemTTL() time.Duration {
 	if a.cfg.IdempotencyTTL > 0 {
 		return a.cfg.IdempotencyTTL
@@ -28,10 +35,14 @@ func (a *App) idemTTL() time.Duration {
 	return 24 * time.Hour
 }
 
-// proxyMoney wraps a money write (topup, account create):
-//  1. read Idempotency-Key header (BFF generates one if absent);
-//  2. check console_idempotency_keys for a first response;
-//  3. miss → call core with the key, store the first response, audit.
+// proxyMoney forwards a money write (topup, account create) to core:
+//  1. read the client's Idempotency-Key header (empty = plain call,
+//     no idempotency pretense; coreclient omits the header then);
+//  2. call core with the key forwarded verbatim — core's
+//     withIdempotency replays/dedupes retries of the same key;
+//  3. keyed calls leave an audit record (first outcome per key+route
+//     wins; PutIdem ignores the unique-constraint conflict);
+//  4. audit-log the outcome and forward the response as-is.
 func (a *App) proxyMoney(w http.ResponseWriter, r *http.Request, action string) {
 	claims := rbac.ClaimsFrom(r)
 
@@ -42,34 +53,12 @@ func (a *App) proxyMoney(w http.ResponseWriter, r *http.Request, action string) 
 	}
 
 	idemKey := r.Header.Get("Idempotency-Key")
-	if idemKey == "" {
-		// BFF-generated: same key only lives within this request; the
-		// frontend is expected to reuse its key on retry (spec allows
-		// both; server generation still dedupes double-clicks via the
-		// client's retry of the same logical form).
-		idemKey = uuid.NewString()
-	}
 	if len(idemKey) > 128 {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "idempotency key too long")
 		return
 	}
 
 	route := r.Method + " " + corePath(r)
-
-	// Replay path: identical key AND identical body → first response.
-	if rec, err := a.st.GetIdem(r.Context(), claims.Sub, idemKey, route); err == nil {
-		if rec.RequestHash == audit.Digest(body) {
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			w.Header().Set("X-Idempotent-Replay", "true")
-			w.WriteHeader(rec.ResponseStatus)
-			_, _ = w.Write(rec.ResponseBody)
-			return
-		}
-		// Same key, different body: refuse, never silently double-charge.
-		httpx.Error(w, http.StatusConflict, "IDEMPOTENCY_CONFLICT",
-			"idempotency key reused with a different request body")
-		return
-	}
 
 	resp, coreErr := a.core.Do(r.Context(), r.Method, corePath(r), body,
 		httpx.RequestIDFrom(r.Context()), idemKey, "")
@@ -79,20 +68,20 @@ func (a *App) proxyMoney(w http.ResponseWriter, r *http.Request, action string) 
 		return
 	}
 
-	// Store first response (both success AND business failure —
-	// a rejected topup must not silently retry either, only transport
-	// errors may).
-	if err := a.st.PutIdem(r.Context(), &store.IdemRecord{
-		UserID:         claims.Sub,
-		IdemKey:        idemKey,
-		Route:          route,
-		RequestHash:    audit.Digest(body),
-		ResponseStatus: resp.Status,
-		ResponseBody:   resp.Body,
-		ExpiresAt:      time.Now().Add(a.idemTTL()),
-	}); err != nil {
-		// Storage failure: proceed without replay cache; core's own
-		// idempotency still guards the money path.
+	// Audit-only idempotency record (key, hash, time, outcome summary)
+	// for troubleshooting. Storage failure never blocks the money path.
+	if idemKey != "" {
+		if err := a.st.PutIdem(r.Context(), &store.IdemRecord{
+			UserID:         claims.Sub,
+			IdemKey:        idemKey,
+			Route:          route,
+			RequestHash:    audit.Digest(body),
+			ResponseStatus: resp.Status,
+			ResponseBody:   resp.Body,
+			ExpiresAt:      time.Now().Add(a.idemTTL()),
+		}); err != nil {
+			// Best effort: core's own idempotency is the real guard.
+		}
 	}
 
 	a.audit.Log(r, audit.Entry{

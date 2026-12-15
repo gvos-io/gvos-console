@@ -59,7 +59,7 @@ func require(m *auth.Manager, permission string, tokenOf func(*http.Request) str
 				httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
 				return
 			}
-			if permission != "" && !hasPerm(claims.Perms, permission) {
+			if permission != "" && !HasPerm(claims.Perms, permission) {
 				httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "missing permission "+permission)
 				return
 			}
@@ -98,9 +98,11 @@ func RequirePortalToken(m *auth.Manager, tokenOf func(*http.Request) string) fun
 	}
 }
 
-// hasPerm supports the exact code and the module wildcard
+// HasPerm supports the exact code and the module wildcard
 // "ops.accounts.*" (super_admin seeding relies on the full "*").
-func hasPerm(perms []string, want string) bool {
+// Exported: the server handlers (task type gating) share this exact
+// check — it used to be duplicated verbatim as server.hasPermCode.
+func HasPerm(perms []string, want string) bool {
 	for _, p := range perms {
 		if p == want || p == "*" {
 			return true

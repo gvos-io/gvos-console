@@ -37,10 +37,11 @@
 | `ops.axb.read` / `ops.axb.write` | AXB |
 | `ops.teardown.write` | 强制拆线 |
 | `ops.keys.write` | core API Key |
-| `ops.system.read` / `ops.system.write` | 系统设置 |
+| `ops.system.read` | 系统信息 |
 | `ops.audit.read` | 审计 |
 | `ops.users.admin` | 操作员与角色管理 |
-| `portal.*` | 租户台对应只读/有限写（见 FR-PORTAL-*） |
+
+租户门户不使用权限码：门户面按租户身份（tenant_id）门禁（见 FR-PORTAL-*；2026-12 清理移除了 `portal.*` 与 `ops.system.write` 死码）。
 
 ### 0.2 预置角色（MVP）
 
@@ -178,7 +179,7 @@
 
 ### FR-DASH-002 租户概览 — P1（门户）
 
-**权限**：`portal.dashboard.read`  
+**权限**：租户登录（门户面按 tenant_id 门禁，不设权限码）  
 **数据**：`GET /v1/tenant/stats`、`GET /v1/tenant/me`。  
 **验收**：仅本租户数据。
 

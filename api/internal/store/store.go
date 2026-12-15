@@ -273,32 +273,17 @@ type IdemRecord struct {
 	ExpiresAt      time.Time
 }
 
-// GetIdem returns the stored first response for (user, key, route).
-func (s *PGStore) GetIdem(ctx context.Context, userID, key, route string) (*IdemRecord, error) {
-	rec := &IdemRecord{}
-	err := s.pool.QueryRow(ctx, `
-		SELECT user_id, idem_key, route, request_hash, response_status, response_body, expires_at
-		FROM console_idempotency_keys
-		WHERE user_id = $1 AND idem_key = $2 AND route = $3`,
-		userID, key, route).
-		Scan(&rec.UserID, &rec.IdemKey, &rec.Route, &rec.RequestHash,
-			&rec.ResponseStatus, &rec.ResponseBody, &rec.ExpiresAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	return rec, nil
-}
-
-// PutIdem stores the first response. Request-hash mismatch on the
-// same key is a 409 IDEMPOTENCY_CONFLICT condition for the caller.
+// PutIdem inserts the audit-only idempotency record (key, request
+// hash, time, outcome summary). The first record per (user, key,
+// route) wins — retries of the same keyed request hit the unique
+// constraint and are ignored, since replay/dedup is core's job and
+// this row exists only for incident review.
 func (s *PGStore) PutIdem(ctx context.Context, rec *IdemRecord) error {
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO console_idempotency_keys
 		  (id, user_id, idem_key, route, request_hash, response_status, response_body, expires_at)
-		VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8)`,
+		VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT ON CONSTRAINT console_idem_uq DO NOTHING`,
 		uuid.NewString(), rec.UserID, rec.IdemKey, rec.Route, rec.RequestHash,
 		rec.ResponseStatus, rec.ResponseBody, rec.ExpiresAt)
 	return err

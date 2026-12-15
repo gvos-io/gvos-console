@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"time"
 
@@ -269,19 +270,12 @@ func (a *App) taskAccountImport(ctx context.Context, t *storeTask) error {
 }
 
 func orderedKeys(m map[string]any) []string {
-	// Deterministic-ish order: keys sorted.
+	// Deterministic order: keys sorted.
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
 	}
-	// small maps; simple sort
-	for i := 0; i < len(keys); i++ {
-		for j := i + 1; j < len(keys); j++ {
-			if keys[j] < keys[i] {
-				keys[i], keys[j] = keys[j], keys[i]
-			}
-		}
-	}
+	sort.Strings(keys)
 	return keys
 }
 

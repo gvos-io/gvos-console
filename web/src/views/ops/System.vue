@@ -13,11 +13,6 @@
             {{ info.core_health === 'ok' ? t('system.healthy') : t('system.unreachable') }}
           </a-tag>
         </a-descriptions-item>
-        <a-descriptions-item :label="t('system.oidc')">
-          <a-tag :color="oidc.enabled ? 'arcoblue' : 'gray'">
-            {{ oidc.enabled ? t('system.oidcOn', { issuer: oidc.issuer }) : t('system.oidcOff') }}
-          </a-tag>
-        </a-descriptions-item>
         <a-descriptions-item :label="t('system.sessionBackend')">
           <a-tag :color="info.session_backend === 'redis' ? 'green' : 'orangered'">
             {{ info.session_backend || 'memory' }}
@@ -56,14 +51,12 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
 import { api, errText } from '@/api/ops'
-import http from '@/api/client'
 import PageShell from '@/components/PageShell.vue'
 import { brand, persistBrand } from '@/config/brand'
 
 const { t } = useI18n()
 
 const info = ref<Record<string, string>>({})
-const oidc = ref<{ enabled?: boolean; issuer?: string }>({})
 const loading = ref(false)
 const errorText = ref('')
 const brandForm = reactive({
@@ -78,8 +71,6 @@ async function load() {
   errorText.value = ''
   try {
     info.value = await api.systemInfo()
-    const { data } = await http.get<{ enabled?: boolean; issuer?: string }>('/auth/oidc/config')
-    oidc.value = data
   } catch (err) {
     errorText.value = errText(err)
     Message.error(errText(err))

@@ -6,7 +6,10 @@ import (
 	"sync"
 )
 
-func randomBytes(n int) ([]byte, error) {
+// RandomBytes returns n bytes from crypto/rand. Exported so callers
+// outside the package (e.g. the console temp-password generator) draw
+// secrets from the same unpredictable source.
+func RandomBytes(n int) ([]byte, error) {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
@@ -38,7 +41,7 @@ func DummyHash() string {
 }
 
 func mustRandom(n int) []byte {
-	b, err := randomBytes(n)
+	b, err := RandomBytes(n)
 	if err != nil {
 		panic(err)
 	}

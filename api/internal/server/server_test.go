@@ -25,6 +25,8 @@ import (
 type fakeStore struct {
 	users         map[string]*store.User
 	audits        []*store.AuditLog
+	idems         []*store.IdemRecord // audit-only idempotency records
+	approvals     []*store.Approval
 	pingErr       error
 	updateUserErr error // forces UpdateUser to fail (typed-error tests)
 	staleFailed   int   // FailStaleRunningTasks invocations
@@ -68,12 +70,18 @@ func (f *fakeStore) ListAudits(_ context.Context, actor, action, _ string, limit
 	}
 	return page, nil
 }
-func (f *fakeStore) GetIdem(context.Context, string, string, string) (*store.IdemRecord, error) {
-	return nil, store.ErrNotFound
+func (f *fakeStore) PutIdem(_ context.Context, rec *store.IdemRecord) error {
+	// Mirror the real store's first-write-wins (unique constraint).
+	for _, old := range f.idems {
+		if old.UserID == rec.UserID && old.IdemKey == rec.IdemKey && old.Route == rec.Route {
+			return nil
+		}
+	}
+	f.idems = append(f.idems, rec)
+	return nil
 }
-func (f *fakeStore) PutIdem(context.Context, *store.IdemRecord) error { return nil }
-func (f *fakeStore) Ping(context.Context) error                       { return f.pingErr }
-func (f *fakeStore) Close()                                           {}
+func (f *fakeStore) Ping(context.Context) error { return f.pingErr }
+func (f *fakeStore) Close()                     {}
 
 // User-management surface (FR-SYS-002) — unused by these tests.
 func (f *fakeStore) ListUsers(context.Context) ([]map[string]any, error) {
@@ -129,15 +137,42 @@ func (f *fakeStore) ListAlerts(context.Context, string, string, int) ([]store.Al
 	return []store.Alert{}, nil
 }
 
-func (f *fakeStore) CreateApproval(context.Context, *store.Approval) error { return nil }
-func (f *fakeStore) ListApprovals(context.Context, string, int) ([]store.Approval, error) {
-	return nil, nil
+func (f *fakeStore) CreateApproval(_ context.Context, a *store.Approval) error {
+	if a.Status == "" {
+		a.Status = "pending"
+	}
+	f.approvals = append(f.approvals, a)
+	return nil
 }
-func (f *fakeStore) GetApproval(context.Context, string) (*store.Approval, error) {
+func (f *fakeStore) ListApprovals(_ context.Context, status string, limit int) ([]store.Approval, error) {
+	out := []store.Approval{}
+	for _, a := range f.approvals {
+		if status == "" || a.Status == status {
+			out = append(out, *a)
+		}
+	}
+	return out, nil
+}
+func (f *fakeStore) GetApproval(_ context.Context, id string) (*store.Approval, error) {
+	for _, a := range f.approvals {
+		if a.ID == id {
+			return a, nil
+		}
+	}
 	return nil, store.ErrNotFound
 }
-func (f *fakeStore) DecideApproval(context.Context, string, string, string, string) error {
-	return nil
+func (f *fakeStore) DecideApproval(_ context.Context, id, status, decidedBy, note string) error {
+	for _, a := range f.approvals {
+		if a.ID == id {
+			a.Status = status
+			a.DecidedBy = decidedBy
+			if note != "" {
+				a.Note = note
+			}
+			return nil
+		}
+	}
+	return store.ErrNotFound
 }
 func (f *fakeStore) AddAccountNote(context.Context, *store.AccountNote) error { return nil }
 func (f *fakeStore) ListAccountNotes(context.Context, string, int) ([]store.AccountNote, error) {

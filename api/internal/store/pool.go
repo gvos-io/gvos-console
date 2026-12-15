@@ -13,18 +13,16 @@ import (
 type CommandTag = pgconn.CommandTag
 type Row = pgx.Row
 
-type poolAdapter struct{ p *pgxpool.Pool }
-
-func (a *poolAdapter) Exec(ctx context.Context, sql string, args ...any) (CommandTag, error) {
-	return a.p.Exec(ctx, sql, args...)
-}
-
-func (a *poolAdapter) QueryRow(ctx context.Context, sql string, args ...any) Row {
-	return a.p.QueryRow(ctx, sql, args...)
-}
+// poolAdapter satisfies Pooler on top of *pgxpool.Pool. Exec and
+// QueryRow come from the embedded pool verbatim — its signatures
+// already match the interface through the CommandTag/Row aliases —
+// so the only method left to adapt is Begin, whose pgx.Tx result Go
+// will not covariantly match the store.Tx the interface promises
+// (pgx.Tx DOES implement store.Tx; the return type just differs).
+type poolAdapter struct{ *pgxpool.Pool }
 
 func (a *poolAdapter) Begin(ctx context.Context) (Tx, error) {
-	return a.p.Begin(ctx)
+	return a.Pool.Begin(ctx)
 }
 
 // Pool returns the DDL surface used by migrations and bootstrap.

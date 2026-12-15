@@ -43,17 +43,17 @@ func (a *App) TaskCreate(w http.ResponseWriter, r *http.Request) {
 	// Gate the write-side types by permission.
 	switch req.Type {
 	case "cdr_export":
-		if !hasPermCode(claims.Perms, "ops.cdr.read") {
+		if !rbac.HasPerm(claims.Perms, "ops.cdr.read") {
 			httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "ops.cdr.read required")
 			return
 		}
 	case "rate_import":
-		if !hasPermCode(claims.Perms, "ops.rates.write") {
+		if !rbac.HasPerm(claims.Perms, "ops.rates.write") {
 			httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "ops.rates.write required")
 			return
 		}
 	case "account_import":
-		if !hasPermCode(claims.Perms, "ops.accounts.write") {
+		if !rbac.HasPerm(claims.Perms, "ops.accounts.write") {
 			httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "ops.accounts.write required")
 			return
 		}
@@ -123,7 +123,9 @@ func (a *App) TaskList(w http.ResponseWriter, r *http.Request) {
 // TaskDownload: GET /api/v1/tasks/{id}/download — owner-checked file.
 func (a *App) TaskDownload(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !isUUID(id) {
+	// uuid.Parse rejects traversal payloads before any filesystem use
+	// (no accepted spelling contains '/', '\', or "..").
+	if _, err := uuid.Parse(id); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "BAD_REQUEST", "bad task id")
 		return
 	}
@@ -133,7 +135,7 @@ func (a *App) TaskDownload(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", "no such task")
 		return
 	}
-	if t.CreatedBy != claims.Sub && !hasPermCode(claims.Perms, "*") {
+	if t.CreatedBy != claims.Sub && !rbac.HasPerm(claims.Perms, "*") {
 		httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "not your task")
 		return
 	}
@@ -151,25 +153,6 @@ func (a *App) TaskDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+id+`.csv"`)
 	_, _ = io.Copy(w, f)
-}
-
-// isUUID rejects traversal payloads before any filesystem use.
-func isUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, c := range s {
-		if i == 8 || i == 13 || i == 18 || i == 23 {
-			if c != '-' {
-				return false
-			}
-			continue
-		}
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-			return false
-		}
-	}
-	return true
 }
 
 // RateImportPreview: POST /api/v1/tasks/rate-import/preview
@@ -291,15 +274,6 @@ func parsePrice(s string, out *float64) (float64, error) {
 	}
 	*out = v
 	return v, nil
-}
-
-func hasPermCode(perms []string, want string) bool {
-	for _, p := range perms {
-		if p == want || p == "*" {
-			return true
-		}
-	}
-	return false
 }
 
 // AccountImportPreview: POST /api/v1/tasks/account-import/preview

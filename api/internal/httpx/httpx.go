@@ -39,15 +39,6 @@ func Error(w http.ResponseWriter, status int, code, message string) {
 	WriteJSON(w, status, b)
 }
 
-// ErrorD is Error with a details map.
-func ErrorD(w http.ResponseWriter, status int, code, message string, details map[string]any) {
-	var b ErrorBody
-	b.Error.Code = code
-	b.Error.Message = message
-	b.Error.Details = details
-	WriteJSON(w, status, b)
-}
-
 // CoreUnavailable maps transport failures against core to 503
 // CORE_UNAVAILABLE (FR-PLAT-002).
 func CoreUnavailable(w http.ResponseWriter, err error) {

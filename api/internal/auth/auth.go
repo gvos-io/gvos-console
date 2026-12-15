@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -136,7 +137,7 @@ const (
 
 // HashPassword derives the argon2id PHC-style encoded hash.
 func HashPassword(password string) (string, error) {
-	salt, err := randomBytes(argonSaltLen)
+	salt, err := RandomBytes(argonSaltLen)
 	if err != nil {
 		return "", err
 	}
@@ -179,16 +180,7 @@ func CheckPassword(password, encoded string) bool {
 		return false
 	}
 	got := argon2.IDKey([]byte(password), salt, uint32(t), uint32(mem), uint8(p), uint32(len(want)))
-	return constantTimeEq(got, want)
-}
-
-func constantTimeEq(a, b []byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	var v byte
-	for i := range a {
-		v |= a[i] ^ b[i]
-	}
-	return v == 0
+	// subtle.ConstantTimeCompare returns 0 on length mismatch — same
+	// semantics as the removed hand-rolled constantTimeEq.
+	return subtle.ConstantTimeCompare(got, want) == 1
 }

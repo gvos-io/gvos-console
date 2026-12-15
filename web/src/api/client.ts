@@ -87,7 +87,7 @@ const CODE_MESSAGES: Record<string, string> = {
   NOT_FOUND: '资源不存在',
   CONFLICT: '请求冲突',
   CORE_UNAVAILABLE: 'gvos-core 暂不可用，请稍后重试',
-  TEARDOWN_UNAVAILABLE: '拆线通道不可用（core API 与 NATS 均不可达）',
+  TENANT_NOT_FOUND: '租户不存在，无法绑定该 tenant_id',
   IDEMPOTENCY_CONFLICT: '重复提交与首次请求不一致',
   INSUFFICIENT_CREDIT: '账户余额不足',
   CONFIRM_REQUIRED: '该操作需要二次确认',

@@ -204,42 +204,44 @@ const routes: RouteRecordRaw[] = [
     path: '/portal',
     component: () => import('@/views/portal/PortalLayout.vue'),
     redirect: '/portal/dashboard',
+    // Portal routes carry no meta.permission: the tenant plane is gated by
+    // tenant identity (guard below + BFF RequirePortal), not perm codes.
     children: [
       {
         path: 'dashboard',
         name: 'portal-dashboard',
         component: () => import('@/views/portal/Dashboard.vue'),
-        meta: { permission: 'portal.dashboard.read', title: '概览' },
+        meta: { title: '概览' },
       },
       {
         path: 'accounts',
         name: 'portal-accounts',
         component: () => import('@/views/portal/Accounts.vue'),
-        meta: { permission: 'portal.accounts.read', title: '子账户' },
+        meta: { title: '子账户' },
       },
       {
         path: 'cdrs',
         name: 'portal-cdrs',
         component: () => import('@/views/portal/Cdrs.vue'),
-        meta: { permission: 'portal.cdr.read', title: '话单' },
+        meta: { title: '话单' },
       },
       {
         path: 'webhooks',
         name: 'portal-webhooks',
         component: () => import('@/views/portal/Webhooks.vue'),
-        meta: { permission: 'portal.webhooks.read', title: 'Webhook' },
+        meta: { title: 'Webhook' },
       },
       {
         path: 'usage',
         name: 'portal-usage',
         component: () => import('@/views/portal/Usage.vue'),
-        meta: { permission: 'portal.packages.read', title: '套餐用量' },
+        meta: { title: '套餐用量' },
       },
       {
         path: 'settings',
         name: 'portal-settings',
         component: () => import('@/views/portal/Settings.vue'),
-        meta: { permission: 'portal.dashboard.read', title: '个人设置' },
+        meta: { title: '个人设置' },
       },
     ],
   },

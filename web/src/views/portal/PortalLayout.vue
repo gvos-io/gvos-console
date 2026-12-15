@@ -29,7 +29,6 @@
 
       <nav class="nav">
         <button
-          v-if="can('portal.dashboard.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/dashboard' }"
@@ -38,7 +37,6 @@
           {{ t('menu.pOverview') }}
         </button>
         <button
-          v-if="can('portal.accounts.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/accounts' }"
@@ -47,7 +45,6 @@
           {{ t('menu.pAccounts') }}
         </button>
         <button
-          v-if="can('portal.cdr.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/cdrs' }"
@@ -56,7 +53,6 @@
           {{ t('menu.pCdrs') }}
         </button>
         <button
-          v-if="can('portal.packages.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/usage' }"
@@ -65,7 +61,6 @@
           {{ t('menu.pUsage') }}
         </button>
         <button
-          v-if="can('portal.webhooks.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/webhooks' }"
@@ -74,7 +69,6 @@
           {{ t('menu.pWebhooks') }}
         </button>
         <button
-          v-if="can('portal.dashboard.read')"
           type="button"
           class="item"
           :class="{ on: route.path === '/portal/settings' }"
@@ -129,10 +123,6 @@ const session = useSession()
 const collapsed = ref(false)
 
 const initials = computed(() => (session.user?.username ?? '?').slice(0, 2).toUpperCase())
-
-function can(permission: string): boolean {
-  return session.can(permission)
-}
 
 async function onLogout() {
   await logout()

@@ -94,6 +94,11 @@ func New(cfg *conf.Config) (*App, error) {
 	app.core.SetObserver(func(err error, d time.Duration) {
 		app.metrics.ObserveCore(err, d)
 	})
+	// Audit records must attribute the same client IP as the login
+	// lockout buckets: hand the app-level trusted-proxy resolver to the
+	// auditor (without it, audit falls back to the raw peer address and
+	// silently disagrees behind a reverse proxy).
+	app.audit.SetIPResolver(app.clientIP)
 
 	if err := app.migrate(ctx); err != nil {
 		st.Close()
@@ -141,13 +146,11 @@ func (a *App) Routes() http.Handler {
 		})
 	})
 
-	// Auth (FR-PLAT-003) + M3 refresh / OIDC discovery.
+	// Auth (FR-PLAT-003) + M3 refresh.
 	mux.HandleFunc("POST /api/v1/auth/login", a.Login)
 	mux.HandleFunc("POST /api/v1/auth/refresh", a.Refresh)
 	mux.Handle("POST /api/v1/auth/logout", a.wrap(a.Logout, ""))
 	mux.Handle("GET /api/v1/auth/me", a.wrap(a.Me, ""))
-	mux.HandleFunc("GET /api/v1/auth/oidc/config", a.OIDCConfig)
-	mux.HandleFunc("GET /api/v1/auth/oidc/start", a.OIDCStart)
 
 	// Prometheus metrics (unauthenticated counters; gate at ingress).
 	mux.HandleFunc("GET /metrics", a.handleMetrics)

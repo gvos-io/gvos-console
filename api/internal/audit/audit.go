@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gvos-io/gvos-console/api/internal/httpx"
@@ -20,7 +21,20 @@ func New(s store.Store) *Auditor {
 	return &Auditor{store: s}
 }
 
-type Auditor struct{ store store.Store }
+type Auditor struct {
+	store store.Store
+	// ipOf resolves the client IP with the app-level trusted-proxy
+	// policy (injected via SetIPResolver). nil falls back to
+	// remoteAddrOnly.
+	ipOf func(*http.Request) string
+}
+
+// SetIPResolver injects the app-level client-IP resolver so audit
+// records attribute the same IP the login-lockout buckets use
+// (server.App.clientIP: X-Forwarded-For honoured only from configured
+// trusted proxies). Without it, audit IP and lockout IP disagree
+// behind a reverse proxy.
+func (a *Auditor) SetIPResolver(f func(*http.Request) string) { a.ipOf = f }
 
 // Actor identifies who acted (empty = pre-auth events like login).
 type Actor struct {
@@ -73,6 +87,10 @@ func (a *Auditor) Log(r *http.Request, e Entry) {
 			actor.Username = claims.Username
 		}
 	}
+	ip := remoteAddrOnly(r)
+	if a.ipOf != nil {
+		ip = a.ipOf(r)
+	}
 	rec := &store.AuditLog{
 		ActorUserID:   actor.UserID,
 		ActorUsername: actor.Username,
@@ -80,7 +98,7 @@ func (a *Auditor) Log(r *http.Request, e Entry) {
 		ResourceType:  e.ResourceType,
 		ResourceID:    e.ResourceID,
 		RequestID:     rid,
-		IP:            clientIP(r),
+		IP:            ip,
 		UserAgent:     truncate(r.UserAgent(), 512),
 		Success:       e.Success,
 		ErrorCode:     e.ErrorCode,
@@ -93,24 +111,20 @@ func (a *Auditor) Log(r *http.Request, e Entry) {
 	}
 }
 
-func clientIP(r *http.Request) string {
-	// Behind our own reverse proxy: X-Forwarded-For first hop is client.
+// remoteAddrOnly returns the direct peer address (port stripped) with
+// NO X-Forwarded-For handling. Fallback only: when the app injects its
+// resolver (SetIPResolver) the audit record uses the same trusted-proxy
+// client IP as login lockout. Named explicitly because the old name
+// (clientIP) collided with — and behaved differently from —
+// server.App.clientIP.
+func remoteAddrOnly(r *http.Request) string {
 	if r.RemoteAddr == "" {
 		return ""
 	}
-	if i := indexByte(r.RemoteAddr, ':'); i > 0 {
+	if i := strings.IndexByte(r.RemoteAddr, ':'); i > 0 {
 		return r.RemoteAddr[:i]
 	}
 	return r.RemoteAddr
-}
-
-func indexByte(s string, b byte) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == b {
-			return i
-		}
-	}
-	return -1
 }
 
 func truncate(s string, n int) string {
